@@ -18,18 +18,22 @@ SOURCES = {"fake": fake_calendar.list_events}
 if CALENDAR_SOURCE not in SOURCES:
     raise RuntimeError(f"CALENDAR_SOURCE must be one of: {', '.join(SOURCES)}")
 
-DESCRIPTION = f"""Lists the events on the user's calendar between two dates, including both \
-dates. Use it whenever the user asks what is on their calendar, whether they are free, or \
-when something is; always look here instead of guessing. It only reads: do not use it to \
-add, change or delete an event. start_date and end_date are calendar days written as \
-YYYY-MM-DD, in the user's own time zone. Give the same date twice to ask about a single \
-day. One call can cover at most {MAX_DAYS} days, so ask about a longer stretch in several \
-calls. It returns a JSON object: "events" is a list, earliest first, where each event has \
-only an id, a title, and a start and an end written as ISO 8601 date-times with the user's \
-UTC offset; "truncated" is true when more than {MAX_EVENTS} events matched and only the \
-first {MAX_EVENTS} are returned. An empty list means nothing is on the calendar on those \
-days. It reads the user's main calendar only, and it does not return locations, guests or \
-notes, so say so if the user asks for those."""
+DESCRIPTION = f"""Reads the user's calendar and lists the events between two dates. Both dates \
+are included. Use it for any question about what is on the calendar, when something is, or \
+whether the user is free. Never guess or answer from memory: look here first. This tool only \
+reads. Don't use it to add, change or delete an event.
+
+start_date is the first day and end_date is the last day. Both are written as YYYY-MM-DD, in \
+the user's own time zone. For a single day, give the same date for both. One call covers at \
+most {MAX_DAYS} days, so split a longer stretch into several calls.
+
+The result is JSON. "events" is a list, earliest first. Each event has only an id, a title, a \
+start and an end. The start and end are ISO 8601 date-times with the user's UTC offset. An \
+empty list means nothing is on the calendar on those days. "truncated" is true when more than \
+{MAX_EVENTS} events matched. Then only the first {MAX_EVENTS} come back.
+
+It reads the user's main calendar only. It doesn't return locations, guests or notes, so say \
+that if the user asks for them."""
 
 
 class ListEventsInput(BaseModel):

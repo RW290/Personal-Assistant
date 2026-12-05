@@ -23,7 +23,7 @@ This README is the plan, and the only place it's written down. [CLAUDE.md](CLAUD
 - **Next: the rest of Milestone 1b.** Google sign-in with my work account and `CALENDAR_SOURCE=google`, so the same tool reads my real calendar. Then sending bad arguments and tool errors back to the model instead of ending the request.
 - **Waiting on me**
   - Reviewing every line of PR #14. That includes the `calendar_list_events` description: Claude Code rewrote it in plainer words when I asked (Dec 5), and I change whatever doesn't sound like me.
-  - Running `scripts/try_agent.py` on Replit too (see Setup). On my Mac, against the real Claude, it answered 5 of 5 on Dec 5, each calendar question with one tool call and the right events. Prompt caching worked from the second call on (`cache_read` above 0). That run was before the description was rewritten, so it needs one more run.
+  - Running `scripts/try_agent.py` on Replit too (see Setup). On my Mac, against the real Claude, it answered 5 of 5 on Dec 5, each calendar question with one tool call and the right events. Prompt caching worked from the second call on (`cache_read` above 0). A second run after the description was rewritten also answered 5 of 5.
   - The 4-line Milestone 0 write-up.
   - Updating the Shortcut to show the notification (see Setup).
   - Google Cloud: the Calendar, Tasks and Gmail APIs turned on, my work account added as a test user, and a Desktop app client saved as `credentials.json`.

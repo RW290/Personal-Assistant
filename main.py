@@ -1,4 +1,5 @@
-"""The assistant's web server. Milestone 0: a voice recording in, a task out as JSON.
+"""The assistant's web server. POST /voice: a voice recording in, a task out as JSON
+(Milestone 0). POST /ask: a typed request in, the agent loop's answer out (Milestone 1b).
 It also serves the web app (see webapp.py).
 
 Run locally:  uvicorn main:app --reload
@@ -9,8 +10,10 @@ import logging
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from agent import AgentError, run_agent
 from config import ASSISTANT_TOKEN
 from speech import TranscriptionError, transcribe
 from task_parser import (
@@ -25,6 +28,7 @@ from webapp import SESSION_COOKIE, mount_app, valid_session
 from webapp import router as web_router
 
 MAX_AUDIO_BYTES = 25 * 1024 * 1024  # a minute of iPhone audio is about 1 MB
+MAX_ASK_CHARACTERS = 2000  # far more than a request said in one breath
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("assistant")
@@ -128,6 +132,48 @@ def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
         "app_url": None,  # Milestone 1: a link to the approval this request created
         "transcript": transcript,
         "task": task,
+    }
+
+
+class Ask(BaseModel):
+    text: str  # the request, typed or already transcribed
+    timezone: str = DEFAULT_TIMEZONE  # where the phone is (an IANA name), as in /voice
+
+
+@app.post("/ask")
+def ask(body: Ask):
+    """Answer a typed request with the agent loop (agent.py): Claude plus the tools.
+
+    Like every data route, it is only reached with the token or a signed-in session:
+    the middleware above has already checked before this runs.
+    """
+    local_tz = get_timezone(body.timezone)
+    if local_tz is None:
+        raise HTTPException(400, f"Unknown time zone {body.timezone!r}.")
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "There's no request to answer.")
+    if len(text) > MAX_ASK_CHARACTERS:
+        raise HTTPException(413, "That request is too long.")
+
+    try:
+        result = run_agent(text, local_tz)
+    except AgentError as e:
+        log.error("ask failed: %s", e.kind)  # the short code only: the message can hold content
+        raise HTTPException(502, str(e))
+
+    # Sizes and counts only, never what was asked or answered (see /voice).
+    log.info(
+        "ask: %d characters in, %d out, %d rounds, %d tool calls",
+        len(text), len(result["answer"]), result["rounds"], len(result["tool_calls"]),
+    )
+    return {
+        # The same title and message fields as /voice, ready for a notification.
+        "ok": True,
+        "title": "\u2713 Answer",
+        "message": result["answer"],
+        "tool_calls": result["tool_calls"],  # each tool it called, with the arguments and its reason
+        "rounds": result["rounds"],  # how many times the request went to Claude
     }
 
 

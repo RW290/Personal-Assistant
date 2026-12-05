@@ -1,8 +1,4 @@
-"""Settings, read once from the environment. Every other module gets its keys from here.
-
-Locally the values come from .env. On Replit there is no .env file; the same names come
-from Replit Secrets, and load_dotenv does nothing.
-"""
+"""Settings, read once from the environment: .env locally, Replit Secrets when deployed."""
 import os
 
 from dotenv import load_dotenv

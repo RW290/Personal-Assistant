@@ -12,7 +12,6 @@ class TranscriptionError(Exception):
 
 
 def transcribe(audio: bytes, filename: str) -> str:
-    """Send a voice recording to Scribe and return what was said, as plain text."""
     response = httpx.post(
         SCRIBE_URL,
         headers={"xi-api-key": ELEVENLABS_API_KEY},

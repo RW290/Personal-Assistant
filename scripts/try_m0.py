@@ -1,9 +1,4 @@
-"""Milestone 0 check: speak test requests with the Mac's `say` voice and send each to the server.
-
-Usage (with the server running):
-    python scripts/try_m0.py                              # local server
-    python scripts/try_m0.py https://<your-app>.replit.app
-"""
+"""Milestone 0 check: spoken test requests to a running server. Usage: python scripts/try_m0.py [server URL]"""
 import datetime as dt
 import os
 import subprocess
@@ -17,9 +12,7 @@ from dotenv import load_dotenv
 
 HOME_TIMEZONE = "America/New_York"
 
-# say: what to speak. kind: expected kind. day: a weekday name or "tomorrow".
-# time: the clock time, if one is said. zone: the time zone the time is meant in, if one is said.
-# phone: where the phone is (the Shortcut's `timezone`), to test being away from home.
+# say: what to speak. kind, day, time, zone: what should come back. phone: where the phone is, if not at home.
 REQUESTS = [
     {"say": "Add buy groceries to my to do list for Friday", "kind": "todo", "day": "Friday"},
     {"say": "Remind me to call mom tomorrow at five pm", "kind": "todo", "day": "tomorrow",
@@ -33,7 +26,6 @@ REQUESTS = [
      "day": "Monday", "time": "09:00"},
     {"say": "Remind me to call grandma Sunday at three pm Pacific time", "kind": "todo",
      "day": "Sunday", "time": "15:00", "zone": "America/Los_Angeles"},
-    # Away from home: the phone is in California.
     {"say": "Remind me to check out of the hotel tomorrow at eleven am", "kind": "todo",
      "day": "tomorrow", "time": "11:00", "phone": "America/Los_Angeles"},
     {"say": "Set a reminder for tomorrow at five pm East Coast time to join the club call",
@@ -61,7 +53,6 @@ def expected_datetime(day: dt.date, clock: str, zone: str) -> str:
 
 
 def speak_to_file(text: str, folder: Path) -> Path:
-    """Make an .m4a recording of `text`, the same format the iPhone records."""
     aiff, m4a = folder / "clip.aiff", folder / "clip.m4a"
     subprocess.run(["say", "-o", aiff, text], check=True)
     subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", aiff, m4a], check=True)

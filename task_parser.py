@@ -16,8 +16,6 @@ client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
 
 
 class Task(BaseModel):
-    """The shape Claude must answer in. The API enforces it, so the reply always parses."""
-
     kind: Literal["todo", "event", "question", "other"] = Field(
         description="todo: something to do or be reminded of. event: something at a set time "
         "that belongs on the calendar. question: asking for information. other: anything else."
@@ -39,7 +37,6 @@ class TaskParseError(Exception):
 
 
 def get_timezone(name: str | None) -> ZoneInfo | None:
-    """Look up a time zone by IANA name. Returns None for a missing or unknown name."""
     if not name:
         return None
     try:
@@ -93,8 +90,6 @@ KIND_WORDS = {"todo": "To-do", "event": "Event", "question": "Question", "other"
 
 
 def describe_task(task: dict, local_tz: ZoneInfo) -> str:
-    """A short message for the phone's notification. Code writes it from the task itself,
-    so it always matches what was actually understood."""
     lines = [f"{KIND_WORDS[task['kind']]}: {task['title']}"]
     if task["datetime"]:
         # The saved datetime only has an offset (-08:00); its zone gives the name ("PST").
@@ -112,8 +107,6 @@ def describe_task(task: dict, local_tz: ZoneInfo) -> str:
 
 
 def finish_task(task: Task, local_tz: ZoneInfo) -> dict:
-    """Pin the task to an exact moment. Code does this, not the model, so the time zone
-    offset is always right, including across daylight saving changes."""
     # A zone the speaker named wins; otherwise the zone the phone is in.
     tz = get_timezone(task.timezone) or local_tz
     moment = None

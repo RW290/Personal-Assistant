@@ -1,6 +1,4 @@
-// Every call to the server goes through here. The app is served from the same address
-// as the server, so the session cookie rides along on its own and no token is ever
-// kept in the browser.
+// Same address as the server, so the session cookie rides along and no token is kept in the browser.
 
 export class SignedOutError extends Error {}
 

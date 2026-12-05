@@ -1,13 +1,4 @@
-"""Milestone 1b check: send five typed questions to the server's POST /ask, and print each
-answer and which tools the agent loop called.
-
-Usage (with the server running):
-    python scripts/try_agent.py                              # local server
-    python scripts/try_agent.py https://<your-app>.replit.app
-
-The token is read from ASSISTANT_TOKEN (.env locally, Replit Secrets on Replit); it is
-never printed. With CALENDAR_SOURCE=fake, the answers come from the made-up calendar.
-"""
+"""Milestone 1b check: five typed questions to a running server. Usage: python scripts/try_agent.py [server URL]"""
 import datetime as dt
 import os
 import sys
@@ -22,7 +13,7 @@ QUESTIONS = [
     "Am I free tomorrow afternoon?",
     "When is my next dinner, and who is it with?",
     "What do I have next week?",
-    "What can you help me with right now?",  # no tool needed: it should answer directly
+    "What can you help me with right now?",
 ]
 
 

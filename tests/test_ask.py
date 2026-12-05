@@ -10,7 +10,7 @@ import main
 from config import ASSISTANT_TOKEN
 from tests.fake_model import FakeModel, answer, tool_call
 
-SIGNED_IN = {"X-Assistant-Token": ASSISTANT_TOKEN}  # the random token made in tests/__init__.py
+SIGNED_IN = {"X-Assistant-Token": ASSISTANT_TOKEN}
 
 
 class Ask(unittest.TestCase):
@@ -18,7 +18,6 @@ class Ask(unittest.TestCase):
         self.server = TestClient(main.app)
 
     def use_model(self, replies: list) -> FakeModel:
-        """Swap the real Claude client for a scripted one until the test ends."""
         model = FakeModel(replies)
         swap = mock.patch.object(agent, "claude", model)
         swap.start()
@@ -26,7 +25,6 @@ class Ask(unittest.TestCase):
         return model
 
     def next_two_weeks(self) -> dict:
-        """Arguments for a tool call covering the two weeks the made-up calendar fills."""
         today = dt.date.today()
         return {
             "start_date": (today - dt.timedelta(days=1)).isoformat(),  # a day early, in case of time zones
@@ -40,7 +38,7 @@ class Ask(unittest.TestCase):
         response = self.server.post("/ask", json={"text": "What's on Friday?"})
 
         self.assertEqual(response.status_code, 401)
-        self.assertEqual(model.requests, [])  # the loop never ran
+        self.assertEqual(model.requests, [])
 
     def test_it_is_rejected_with_the_wrong_token(self):
         self.use_model([])
@@ -60,7 +58,6 @@ class Ask(unittest.TestCase):
         self.assertEqual(body["message"], "Nothing much.")
         self.assertEqual(body["rounds"], 2)
         self.assertEqual(body["tool_calls"], [{"tool": "calendar_list_events", "arguments": self.next_two_weeks()}])
-        # The phone's time zone reached the prompt, and the tool's result reached the model.
         self.assertIn("America/Los_Angeles", model.requests[0]["system"][1]["text"])
         self.assertIn("Dinner with Alex Moreau", model.requests[1]["messages"][2]["content"][0]["content"])
 
@@ -107,8 +104,7 @@ class Ask(unittest.TestCase):
             self.server.post("/ask", json={"text": "A private question about Friday"}, headers=SIGNED_IN)
 
         written = "\n".join(logs.output)
-        self.assertIn("ask:", written)  # it did log something
-        # Not the question, the answer, the model's reason, the dates asked for, or an event.
+        self.assertIn("ask:", written)
         for content in ("private question", "private answer", "only the model wrote", "start_date", "Alex Moreau"):
             self.assertNotIn(content, written)
         self.assertNotIn(self.next_two_weeks()["start_date"], written)

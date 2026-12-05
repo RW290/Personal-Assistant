@@ -9,7 +9,6 @@ import calendar_tool
 from tests.fake_model import FakeModel, answer, cut_off_tool_call, tool_call
 
 NEW_YORK = ZoneInfo("America/New_York")
-# A fixed "now" so every run sees the same dates: a Wednesday afternoon.
 NOW = dt.datetime(2026, 3, 4, 14, 30, tzinfo=NEW_YORK)
 FRIDAY = "2026-03-06"
 FRIDAY_CALL = {"start_date": FRIDAY, "end_date": FRIDAY, "reason": "The user asked about Friday."}
@@ -38,7 +37,6 @@ class AnswersDirectly(unittest.TestCase):
         self.assertEqual(sent["max_tokens"], agent.MAX_TOKENS)
         self.assertEqual(sent["tools"], [calendar_tool.CALENDAR_LIST_EVENTS["definition"]])
         self.assertEqual(sent["messages"], [{"role": "user", "content": "Hi"}])
-        # The fixed prompt is the cached block; the date comes after it, from code.
         fixed, dates = sent["system"]
         self.assertEqual(fixed["cache_control"], {"type": "ephemeral"})
         self.assertNotIn("2026", fixed["text"])
@@ -59,8 +57,6 @@ class CallsTheToolOnce(unittest.TestCase):
         self.assertEqual(result["rounds"], 2)
         self.assertEqual(result["tool_calls"], [{"tool": "calendar_list_events", "arguments": FRIDAY_CALL}])
 
-        # The second request holds the whole conversation: the question, the model's
-        # reply exactly as it came (thinking block included), then the tool's result.
         question, reply, results = model.requests[1]["messages"]
         self.assertEqual(question, {"role": "user", "content": "What's on Friday?"})
         self.assertEqual(reply["role"], "assistant")
@@ -74,8 +70,6 @@ class CallsTheToolOnce(unittest.TestCase):
         self.assertEqual(events[0]["start"], "2026-03-06T19:00:00-05:00")
 
     def test_nothing_about_the_request_changes_between_rounds(self):
-        # The tools and system prompt must be identical on every round, or the prompt
-        # cache misses and the model's thinking blocks stop being valid.
         model = FakeModel([tool_call("calendar_list_events", FRIDAY_CALL), answer("Done.")])
 
         run("What's on Friday?", model)
@@ -87,7 +81,6 @@ class CallsTheToolOnce(unittest.TestCase):
 
 class HitsTheRoundCap(unittest.TestCase):
     def test_it_stops_after_five_rounds(self):
-        # A model that never stops asking for the tool.
         model = FakeModel(
             [tool_call("calendar_list_events", FRIDAY_CALL, call_id=f"toolu_test_{i}") for i in range(agent.MAX_ROUNDS)]
         )
@@ -97,7 +90,7 @@ class HitsTheRoundCap(unittest.TestCase):
 
         self.assertEqual(caught.exception.kind, "too_many_rounds")
         self.assertEqual(agent.MAX_ROUNDS, 5)
-        self.assertEqual(len(model.requests), 5)  # and not a sixth
+        self.assertEqual(len(model.requests), 5)
 
 
 class BadArguments(unittest.TestCase):
@@ -109,12 +102,12 @@ class BadArguments(unittest.TestCase):
 
         self.assertEqual(caught.exception.kind, "bad_arguments")
         self.assertIn(mentions, str(caught.exception))
-        self.assertEqual(len(model.requests), 1)  # the loop stopped; nothing was sent back
+        self.assertEqual(len(model.requests), 1)
         return str(caught.exception)
 
     def test_a_date_that_is_not_a_date(self):
         message = self.assert_bad_arguments({**FRIDAY_CALL, "start_date": "this Friday"}, mentions="start_date")
-        self.assertNotIn("this Friday", message)  # the error names the argument, not its value
+        self.assertNotIn("this Friday", message)
 
     def test_a_missing_reason(self):
         self.assert_bad_arguments({"start_date": FRIDAY, "end_date": FRIDAY}, mentions="reason")
@@ -147,11 +140,10 @@ class OtherWaysARequestCanEnd(unittest.TestCase):
         result = run("What's on Friday?", model)
 
         self.assertEqual(result["answer"], "You have dinner at 7 pm.")
-        self.assertEqual(result["rounds"], 2)  # the repeat is the same round, asked again
-        self.assertEqual(len(result["tool_calls"]), 1)  # only the complete call ran
+        self.assertEqual(result["rounds"], 2)
+        self.assertEqual(len(result["tool_calls"]), 1)
         limits = [request["max_tokens"] for request in model.requests]
         self.assertEqual(limits, [agent.MAX_TOKENS, agent.RETRY_MAX_TOKENS, agent.MAX_TOKENS])
-        # The cut-off reply was thrown away: the repeat sent the same messages again.
         self.assertEqual(model.requests[0]["messages"], model.requests[1]["messages"])
 
     def test_cut_off_twice_in_a_row_is_an_error(self):
@@ -183,7 +175,7 @@ class OtherWaysARequestCanEnd(unittest.TestCase):
         ran = []
         original = tool["run"]
         tool["run"] = lambda *args: ran.append(args) or "{}"
-        tool["is_write"] = True  # pretend the calendar tool were a write tool
+        tool["is_write"] = True
         self.addCleanup(tool.__setitem__, "is_write", False)
         self.addCleanup(tool.__setitem__, "run", original)
         model = FakeModel([tool_call("calendar_list_events", FRIDAY_CALL)])
@@ -192,7 +184,7 @@ class OtherWaysARequestCanEnd(unittest.TestCase):
             run("Add dinner on Friday", model)
 
         self.assertEqual(caught.exception.kind, "write_tool")
-        self.assertEqual(ran, [])  # it never ran
+        self.assertEqual(ran, [])
 
 
 if __name__ == "__main__":

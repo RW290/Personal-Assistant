@@ -28,7 +28,7 @@ from webapp import SESSION_COOKIE, mount_app, valid_session
 from webapp import router as web_router
 
 MAX_AUDIO_BYTES = 25 * 1024 * 1024  # a minute of iPhone audio is about 1 MB
-MAX_ASK_CHARACTERS = 2000  # far more than a request said in one breath
+MAX_ASK_CHARACTERS = 2000
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("assistant")
@@ -136,17 +136,12 @@ def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
 
 
 class Ask(BaseModel):
-    text: str  # the request, typed or already transcribed
-    timezone: str = DEFAULT_TIMEZONE  # where the phone is (an IANA name), as in /voice
+    text: str
+    timezone: str = DEFAULT_TIMEZONE
 
 
 @app.post("/ask")
 def ask(body: Ask):
-    """Answer a typed request with the agent loop (agent.py): Claude plus the tools.
-
-    Like every data route, it is only reached with the token or a signed-in session:
-    the middleware above has already checked before this runs.
-    """
     local_tz = get_timezone(body.timezone)
     if local_tz is None:
         raise HTTPException(400, f"Unknown time zone {body.timezone!r}.")
@@ -159,21 +154,20 @@ def ask(body: Ask):
     try:
         result = run_agent(text, local_tz)
     except AgentError as e:
-        log.error("ask failed: %s", e.kind)  # the short code only: the message can hold content
+        log.error("ask failed: %s", e.kind)  # the code only: the message can hold content
         raise HTTPException(502, str(e))
 
-    # Sizes and counts only, never what was asked or answered (see /voice).
+    # Sizes and counts only, never content.
     log.info(
         "ask: %d characters in, %d out, %d rounds, %d tool calls",
         len(text), len(result["answer"]), result["rounds"], len(result["tool_calls"]),
     )
     return {
-        # The same title and message fields as /voice, ready for a notification.
         "ok": True,
         "title": "\u2713 Answer",
         "message": result["answer"],
-        "tool_calls": result["tool_calls"],  # each tool it called, with the arguments and its reason
-        "rounds": result["rounds"],  # how many times the request went to Claude
+        "tool_calls": result["tool_calls"],
+        "rounds": result["rounds"],
     }
 
 

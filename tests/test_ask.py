@@ -57,7 +57,9 @@ class Ask(unittest.TestCase):
         self.assertEqual(body["ok"], True)
         self.assertEqual(body["message"], "Nothing much.")
         self.assertEqual(body["rounds"], 2)
-        self.assertEqual(body["tool_calls"], [{"tool": "calendar_list_events", "arguments": self.next_two_weeks()}])
+        self.assertEqual(
+            body["tool_calls"], [{"tool": "calendar_list_events", "arguments": self.next_two_weeks(), "ok": True}]
+        )
         self.assertIn("America/Los_Angeles", model.requests[0]["system"][1]["text"])
         self.assertIn("Dinner with Alex Moreau", model.requests[1]["messages"][2]["content"][0]["content"])
 
@@ -86,8 +88,26 @@ class Ask(unittest.TestCase):
         response = self.server.post("/ask", json={"text": "x" * (main.MAX_ASK_CHARACTERS + 1)}, headers=SIGNED_IN)
         self.assertEqual(response.status_code, 413)
 
+    def test_a_bad_tool_call_is_fixed_inside_the_request_and_the_answer_still_comes_back(self):
+        bad = {"start_date": "soon", "end_date": "later", "reason": "x"}
+        self.use_model(
+            [
+                tool_call("calendar_list_events", bad),
+                tool_call("calendar_list_events", self.next_two_weeks()),
+                answer("Nothing much."),
+            ]
+        )
+
+        response = self.server.post("/ask", json={"text": "What's on Friday?"}, headers=SIGNED_IN)
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["message"], "Nothing much.")
+        self.assertEqual([call["ok"] for call in body["tool_calls"]], [False, True])
+
     def test_a_loop_error_comes_back_as_a_short_error_in_the_usual_shape(self):
-        self.use_model([tool_call("calendar_list_events", {"start_date": "soon", "end_date": "later", "reason": "x"})])
+        bad = {"start_date": "soon", "end_date": "later", "reason": "x"}
+        self.use_model([tool_call("calendar_list_events", bad, call_id=f"toolu_test_{i}") for i in range(5)])
 
         response = self.server.post("/ask", json={"text": "What's on Friday?"}, headers=SIGNED_IN)
 
@@ -95,7 +115,22 @@ class Ask(unittest.TestCase):
         body = response.json()
         self.assertEqual(body["ok"], False)
         self.assertEqual(body["title"], "✗ Error 502")
-        self.assertIn("start_date", body["message"])
+        self.assertIn("5 rounds", body["message"])
+        self.assertNotIn("Traceback", response.text)
+
+    def test_the_action_log_route_needs_sign_in_and_returns_what_the_loop_did(self):
+        self.assertEqual(self.server.get("/api/actions").status_code, 401)
+        self.use_model([tool_call("calendar_list_events", self.next_two_weeks()), answer("Nothing much.")])
+        self.server.post("/ask", json={"text": "A question only this test asks"}, headers=SIGNED_IN)
+
+        response = self.server.get("/api/actions", headers=SIGNED_IN)
+
+        self.assertEqual(response.status_code, 200)
+        newest = response.json()[0]
+        self.assertEqual(newest["request"], "A question only this test asks")
+        self.assertEqual(newest["tool"], "calendar_list_events")
+        self.assertEqual(newest["reason"], "A reason only the model wrote.")
+        self.assertIs(newest["ok"], True)
 
     def test_the_server_log_holds_no_content(self):
         self.use_model([tool_call("calendar_list_events", self.next_two_weeks()), answer("A private answer.")])

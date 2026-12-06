@@ -1,12 +1,15 @@
 """The agent loop, version 1: Claude plus tools, in my own loop on the Messages API (README, "The agent loop")."""
 import datetime as dt
 import logging
+import time
+import uuid
 from zoneinfo import ZoneInfo
 
 import anthropic
 from pydantic import ValidationError
 
 import calendar_tool
+from action_log import ActionLog, action_log
 from config import AGENT_MODEL, ANTHROPIC_API_KEY
 from errors import ToolError
 
@@ -40,6 +43,9 @@ work dates out yourself. A weekday on its own means the first one in the list.
 
 If the request is unclear in a way that changes the answer, ask one short question instead \
 of guessing.
+
+If a tool returns an error, read what it says. When it tells you how to fix the call, fix it \
+and call the tool again. Otherwise tell the person in one sentence what went wrong.
 
 Your answer is shown in a phone notification and may be read aloud. Keep it short: one to \
 three plain sentences, no markdown and no bullet points. Give times the way people say \
@@ -99,16 +105,54 @@ def ask_model(client, system: list, messages: list):
 
 
 def describe_problems(error: ValidationError) -> str:
-    # Argument names only, never their values.
-    return ", ".join(
-        str(problem["loc"][-1]) if problem["loc"] else problem["msg"].removeprefix("Value error, ")
+    return "; ".join(
+        f"{problem['loc'][-1]}: {problem['msg']}" if problem["loc"] else problem["msg"].removeprefix("Value error, ")
         for problem in error.errors()
     )
 
 
-def run_agent(request: str, local_tz: ZoneInfo, client=None, now: dt.datetime | None = None) -> dict:
+def run_tool(call, local_tz: ZoneInfo, now: dt.datetime) -> tuple[str, str]:
+    tool = TOOLS_BY_NAME.get(call.name)
+    if tool is None:
+        return "unknown_tool", (
+            f"There is no tool named {call.name}. The only tools are: {', '.join(TOOLS_BY_NAME)}. "
+            "Use one of those, or answer without a tool."
+        )
+
+    try:
+        arguments = tool["input_model"].model_validate(call.input)
+    except ValidationError as error:
+        return "bad_arguments", (
+            f"The arguments don't fit {call.name}: {describe_problems(error)}. Fix them and call the tool again."
+        )
+
+    if tool["is_write"]:
+        # WRITE TOOLS GO HERE: put the call in the approval queue instead of running it (not built yet).
+        raise AgentError("write_tool", f"{call.name} is a write tool, and the approval queue isn't built yet.")
+
+    try:
+        return "", tool["run"](arguments, local_tz, now)
+    except ToolError as error:
+        return "tool_error", str(error)
+    except Exception as error:
+        log.error("agent: tool %s crashed: %s", call.name, type(error).__name__)  # the type only
+        return "tool_crash", (
+            f"{call.name} failed in a way nobody planned for. Calling it again with the same arguments "
+            "won't help: tell the person it didn't work this time."
+        )
+
+
+def run_agent(
+    request: str,
+    local_tz: ZoneInfo,
+    client=None,
+    now: dt.datetime | None = None,
+    actions: ActionLog | None = None,
+) -> dict:
     client = client or claude
     now = now or dt.datetime.now(local_tz)
+    actions = action_log if actions is None else actions
+    request_id = uuid.uuid4().hex
 
     # Never changed during a request: Claude's thinking blocks are only valid while everything before them is the same.
     system = [
@@ -135,33 +179,29 @@ def run_agent(request: str, local_tz: ZoneInfo, client=None, now: dt.datetime | 
         messages.append({"role": "assistant", "content": response.content})
         results = []
         for call in calls:
-            tool = TOOLS_BY_NAME.get(call.name)
-            if tool is None:
-                raise AgentError("unknown_tool", f"Claude asked for a tool that doesn't exist: {call.name}.")
+            started = time.monotonic()
+            problem, content = run_tool(call, local_tz, now)
+            duration_ms = round((time.monotonic() - started) * 1000)
 
-            try:
-                arguments = tool["input_model"].model_validate(call.input)
-            except ValidationError as error:
-                raise AgentError(
-                    "bad_arguments", f"Claude called {call.name} with arguments that don't fit: {describe_problems(error)}."
-                ) from error
-
-            if tool["is_write"]:
-                # WRITE TOOLS GO HERE: put the call in the approval queue instead of running it (not built yet).
-                raise AgentError("write_tool", f"{call.name} is a write tool, and the approval queue isn't built yet.")
-
-            try:
-                result = tool["run"](arguments, local_tz, now)
-            except ToolError as error:
-                raise AgentError("tool_error", str(error)) from error
-            except Exception as error:
-                log.error("agent: tool %s failed: %s", call.name, type(error).__name__)  # the type only
-                raise AgentError("tool_error", f"{call.name} failed.") from error
-
-            # ACTION LOG GOES HERE (Milestone 1): save each tool call with its reason in the database.
-            log.info("agent: ran %s, %d characters back", call.name, len(result))
-            tool_calls.append({"tool": call.name, "arguments": arguments.model_dump(mode="json")})
-            results.append({"type": "tool_result", "tool_use_id": call.id, "content": result})
+            # The action log holds content, so it lives apart from the server log, which gets numbers and codes only.
+            actions.add(
+                request_id=request_id,
+                request=request,
+                tool=call.name,
+                arguments=call.input,
+                reason=str(call.input.get("reason", "")),
+                ok=not problem,
+                error=content if problem else None,
+                duration_ms=duration_ms,
+            )
+            if problem:
+                log.warning("agent: a tool call failed: %s", problem)
+            else:
+                log.info("agent: ran %s, %d characters back", call.name, len(content))
+            tool_calls.append({"tool": call.name, "arguments": call.input, "ok": not problem})
+            results.append(
+                {"type": "tool_result", "tool_use_id": call.id, "content": content, "is_error": bool(problem)}
+            )
 
         messages.append({"role": "user", "content": results})
 

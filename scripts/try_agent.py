@@ -19,7 +19,8 @@ QUESTIONS = [
 
 def main() -> None:
     load_dotenv()
-    url = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/") + "/ask"
+    server = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
+    url = server + "/ask"
     headers = {"X-Assistant-Token": os.environ["ASSISTANT_TOKEN"]}
 
     answered = 0
@@ -44,10 +45,18 @@ def main() -> None:
             arguments = dict(call["arguments"])
             reason = arguments.pop("reason", "")
             details = ", ".join(f"{name}={value}" for name, value in arguments.items())
-            print(f"   tool: {call['tool']}({details})")
+            failed = "" if call.get("ok", True) else "   FAILED: sent back to Claude as an error"
+            print(f"   tool: {call['tool']}({details}){failed}")
             print(f"         reason: {reason}")
         print(f"   {body['rounds']} round(s), {seconds:.1f}s")
     print(f"\n{answered}/{len(QUESTIONS)} answered")
+
+    try:
+        actions = httpx.get(server + "/api/actions", headers=headers, timeout=30).json()
+    except httpx.HTTPError as error:
+        print(f"action log: couldn't reach it: {type(error).__name__}")
+        return
+    print(f"action log: {len(actions)} tool calls in the last 7 days, {sum(not a['ok'] for a in actions)} failed")
 
 
 if __name__ == "__main__":

@@ -44,6 +44,11 @@ body {
   margin: 0 auto;
 }
 
+/* Room for the bar at the bottom */
+.page {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+
 .center {
   min-height: 100vh;
   display: grid;
@@ -219,4 +224,58 @@ button:disabled {
   background: var(--bg);
   color: var(--text);
   font-weight: 600;
+}
+
+/* The three screens, in a bar at the bottom where a thumb reaches */
+.nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+}
+.nav button {
+  background: none;
+  color: var(--muted);
+  padding: 12px 8px;
+}
+.nav button.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ask {
+  display: grid;
+  gap: 12px;
+}
+.ask p {
+  margin: 0;
+}
+
+textarea {
+  font: inherit;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  resize: vertical;
+}
+
+.answer {
+  white-space: pre-wrap;
+}
+
+.result {
+  color: var(--ok);
+}
+
+.note {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
 }

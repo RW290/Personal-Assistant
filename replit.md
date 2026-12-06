@@ -8,7 +8,7 @@ This is the existing Python 3.12 / FastAPI backend for an iPhone Shortcut, plus 
 - `ELEVENLABS_API_KEY`: ElevenLabs speech-to-text access.
 - `ASSISTANT_TOKEN`: a strong shared secret, also entered in the Shortcut's `X-Assistant-Token` header.
 
-Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN`, which connect the owner's real Google calendar. Without them the server still starts, and a calendar question is answered with "Google Calendar isn't connected". For design work or a demo, run `python scripts/demo_server.py` instead of the usual server: it uses a made-up calendar and never touches the real one.
+Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN`, which connect the owner's real Google calendar and work inbox, and `GOOGLE_SHOPPING_REFRESH_TOKEN`, which connects the shopping inbox (email is read-only). Without them the server still starts, and a calendar or email question is answered with "isn't connected". `GMAIL_SKIP_SENDERS` and `GMAIL_SKIP_LABELS` list email the assistant must never see; never print or log their values. For design work or a demo, run `python scripts/demo_server.py` instead of the usual server: it uses a made-up calendar and a made-up inbox and never touches the real ones.
 
 Optional: `DATABASE_URL`, which Replit's Database tool sets on its own. With it, the approval queue and the action log are kept in Postgres, in two tables (`approvals`, `actions`) that the server creates when it starts; without it they are kept in memory. The workspace's `DATABASE_URL` is the development database. The production database holds the owner's real data: never read, query, change or copy it. Never set `TEST_DATABASE_URL` to either one: the tests that use it delete those tables.
 

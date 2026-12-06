@@ -13,8 +13,7 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 CALENDAR = "https://www.googleapis.com/auth/calendar.events.owned"
 GMAIL_READ_ONLY = "https://www.googleapis.com/auth/gmail.readonly"
-# What each Google account is asked for at sign-in. Gmail is only signed in for now: no tool reads email
-# until the finance skip list is built (Milestone 4). My personal account is never signed in.
+# What each Google account is asked for at sign-in. My personal account is never signed in.
 ACCOUNTS = {
     "work": {"scopes": [CALENDAR, GMAIL_READ_ONLY], "env_name": "GOOGLE_REFRESH_TOKEN"},
     "shopping": {"scopes": [GMAIL_READ_ONLY], "env_name": "GOOGLE_SHOPPING_REFRESH_TOKEN"},
@@ -33,7 +32,7 @@ http = httpx.Client(timeout=10)
 # httpx logs every address it calls, and Google's addresses hold the dates that were asked about.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
-_access = {"token": "", "expires_at": 0.0}
+_access = {}
 
 
 def signin_url(client_id: str, redirect_uri: str, state: str, verifier: str, scopes: list[str]) -> str:
@@ -69,8 +68,9 @@ def exchange_code(client_id: str, client_secret: str, code: str, redirect_uri: s
 
 
 def access_token(client_id: str, client_secret: str, refresh_token: str) -> str:
-    if _access["token"] and time.monotonic() < _access["expires_at"]:
-        return _access["token"]
+    kept = _access.get(refresh_token)
+    if kept and time.monotonic() < kept["expires_at"]:
+        return kept["token"]
 
     try:
         response = http.post(
@@ -95,9 +95,11 @@ def access_token(client_id: str, client_secret: str, refresh_token: str) -> str:
         )
 
     body = response.json()
-    _access["token"] = body["access_token"]
-    _access["expires_at"] = time.monotonic() + body.get("expires_in", 3600) - 60
-    return _access["token"]
+    _access[refresh_token] = {
+        "token": body["access_token"],
+        "expires_at": time.monotonic() + body.get("expires_in", 3600) - 60,
+    }
+    return body["access_token"]
 
 
 def error_code(response: httpx.Response) -> str:
@@ -108,4 +110,4 @@ def error_code(response: httpx.Response) -> str:
 
 
 def forget_access_token() -> None:
-    _access["token"] = ""
+    _access.clear()

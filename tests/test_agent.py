@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import agent
 import calendar_tool
 import calendar_write_tool
+import gmail_tool
 from action_log import ActionLog
 from approvals import ApprovalQueue
 from errors import ToolError
@@ -64,7 +65,11 @@ class AnswersDirectly(unittest.TestCase):
         self.assertEqual(sent["max_tokens"], agent.MAX_TOKENS)
         self.assertEqual(
             sent["tools"],
-            [calendar_tool.CALENDAR_LIST_EVENTS["definition"], calendar_write_tool.CALENDAR_ADD_EVENT["definition"]],
+            [
+                calendar_tool.CALENDAR_LIST_EVENTS["definition"],
+                calendar_write_tool.CALENDAR_ADD_EVENT["definition"],
+                gmail_tool.GMAIL_SEARCH["definition"],
+            ],
         )
         self.assertEqual(sent["messages"], [{"role": "user", "content": "Hi"}])
         fixed, dates = sent["system"]

@@ -105,8 +105,8 @@ class ReadingEvents(GoogleCase):
         google_calendar.list_events(FRIDAY, FRIDAY, NEW_YORK, TODAY)
         self.assertEqual([request.method for request in google.calendar_requests()], ["GET"])
 
-    def test_the_sign_in_asks_only_for_events_on_calendars_i_own(self):
-        self.assertEqual(google_auth.SCOPES, ["https://www.googleapis.com/auth/calendar.events.owned"])
+    def test_the_calendar_permission_is_only_events_on_calendars_i_own(self):
+        self.assertEqual(google_auth.CALENDAR, "https://www.googleapis.com/auth/calendar.events.owned")
 
     def test_the_access_token_is_fetched_once_and_reused(self):
         google = self.use_google(events=[DINNER])

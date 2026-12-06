@@ -11,7 +11,14 @@ from errors import ToolError
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
-SCOPES = ["https://www.googleapis.com/auth/calendar.events.owned"]
+CALENDAR = "https://www.googleapis.com/auth/calendar.events.owned"
+GMAIL_READ_ONLY = "https://www.googleapis.com/auth/gmail.readonly"
+# What each Google account is asked for at sign-in. Gmail is only signed in for now: no tool reads email
+# until the finance skip list is built (Milestone 4). My personal account is never signed in.
+ACCOUNTS = {
+    "work": {"scopes": [CALENDAR, GMAIL_READ_ONLY], "env_name": "GOOGLE_REFRESH_TOKEN"},
+    "shopping": {"scopes": [GMAIL_READ_ONLY], "env_name": "GOOGLE_SHOPPING_REFRESH_TOKEN"},
+}
 
 SIGN_IN_AGAIN = (
     "Google sign-in has expired or was revoked, so the calendar can't be reached. Calling the tool again "
@@ -29,14 +36,14 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 _access = {"token": "", "expires_at": 0.0}
 
 
-def signin_url(client_id: str, redirect_uri: str, state: str, verifier: str) -> str:
+def signin_url(client_id: str, redirect_uri: str, state: str, verifier: str, scopes: list[str]) -> str:
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     return AUTH_URL + "?" + urlencode(
         {
             "client_id": client_id,
             "redirect_uri": redirect_uri,
             "response_type": "code",
-            "scope": " ".join(SCOPES),
+            "scope": " ".join(scopes),
             "access_type": "offline",
             "prompt": "consent",
             "state": state,

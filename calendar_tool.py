@@ -6,21 +6,14 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-import fake_calendar
 import google_calendar
-from config import CALENDAR_SOURCE
 
 NAME = "calendar_list_events"
 MAX_DAYS = 31
 MAX_EVENTS = 50
 
-SOURCES = {"fake": fake_calendar.list_events, "google": google_calendar.list_events}
-SERVICES = {"fake": "Practice calendar (made-up events)", "google": "Google Calendar"}
-
-if CALENDAR_SOURCE not in SOURCES:
-    raise RuntimeError(f"CALENDAR_SOURCE must be one of: {', '.join(SOURCES)}")
-
-SERVICE = SERVICES[CALENDAR_SOURCE]
+CALENDAR = google_calendar
+SERVICE = "Google Calendar"
 
 DESCRIPTION = f"""Reads the user's calendar and lists the events between two dates. Both dates \
 are included. Use it for any question about what is on the calendar, when something is, or \
@@ -75,7 +68,7 @@ INPUT_EXAMPLES = [
 
 
 def list_events(arguments: ListEventsInput, local_tz: ZoneInfo, now: dt.datetime) -> str:
-    events = SOURCES[CALENDAR_SOURCE](arguments.start_date, arguments.end_date, local_tz, now.date())
+    events = CALENDAR.list_events(arguments.start_date, arguments.end_date, local_tz, now.date())
     return json.dumps({"events": events[:MAX_EVENTS], "truncated": len(events) > MAX_EVENTS})
 
 

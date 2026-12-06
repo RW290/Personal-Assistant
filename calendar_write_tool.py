@@ -5,18 +5,13 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-import fake_calendar
-import google_calendar
-from calendar_tool import SERVICE
-from config import CALENDAR_SOURCE
+import calendar_tool
 from errors import ToolError
 from task_parser import get_timezone
 
 NAME = "calendar_add_event"
 MAX_MINUTES = 24 * 60
 MAX_TITLE_CHARACTERS = 200
-
-SOURCES = {"fake": fake_calendar.add_event, "google": google_calendar.add_event}
 
 DESCRIPTION = f"""Proposes one new event for the user's calendar. It does not add the event. \
 The proposal waits in the user's app until they approve it with a tap, and only then is the \
@@ -116,7 +111,7 @@ def summarize(event: dict) -> str:
 
 
 def add_event(event: dict) -> str:
-    SOURCES[CALENDAR_SOURCE](
+    calendar_tool.CALENDAR.add_event(
         event["title"],
         dt.datetime.fromisoformat(event["start"]),
         dt.datetime.fromisoformat(event["end"]),
@@ -139,5 +134,5 @@ CALENDAR_ADD_EVENT = {
     "run": add_event,
     "is_write": True,
     "label": "Add a calendar event",
-    "service": SERVICE,
+    "service": calendar_tool.SERVICE,
 }

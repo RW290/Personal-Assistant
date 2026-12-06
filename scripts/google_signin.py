@@ -75,7 +75,7 @@ def main() -> None:
     print("Signed in. This is the refresh token. It is shown once and saved nowhere:\n")
     print(f"GOOGLE_REFRESH_TOKEN={tokens['refresh_token']}\n")
     print("Paste that line into .env, and the value into Replit Secrets under the same name.")
-    print("Then set CALENDAR_SOURCE=google in both and restart the server.")
+    print("Then restart the server.")
     print("Treat it like a password: never put it in chat or in the repo, and clear this terminal after.")
     print("While the Google app is in testing mode it stops working after 7 days. Then run this script again.")
 

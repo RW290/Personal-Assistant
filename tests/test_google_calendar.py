@@ -222,14 +222,14 @@ class AddingAnEvent(GoogleCase):
 
 
 class ThroughTheToolAndTheLoop(GoogleCase):
-    def use_google_source(self, **replies) -> FakeGoogle:
-        swap = mock.patch.object(calendar_tool, "CALENDAR_SOURCE", "google")
+    def use_google_calendar(self, **replies) -> FakeGoogle:
+        swap = mock.patch.object(calendar_tool, "CALENDAR", google_calendar)
         swap.start()
         self.addCleanup(swap.stop)
         return self.use_google(**replies)
 
     def test_the_tool_returns_the_same_shape_as_with_the_made_up_calendar(self):
-        self.use_google_source(events=[DINNER])
+        self.use_google_calendar(events=[DINNER])
 
         result = json.loads(calendar_tool.list_events(ListEventsInput(**FRIDAY_CALL), NEW_YORK, NOW))
 
@@ -243,7 +243,7 @@ class ThroughTheToolAndTheLoop(GoogleCase):
             timed(f"made-up-id-{i}", f"Event {i}", "2026-03-06T09:00:00-05:00", "2026-03-06T09:30:00-05:00")
             for i in range(calendar_tool.MAX_EVENTS + 5)
         ]
-        self.use_google_source(events=many)
+        self.use_google_calendar(events=many)
 
         result = json.loads(calendar_tool.list_events(ListEventsInput(**FRIDAY_CALL), NEW_YORK, NOW))
 
@@ -251,7 +251,7 @@ class ThroughTheToolAndTheLoop(GoogleCase):
         self.assertIs(result["truncated"], True)
 
     def test_an_expired_sign_in_goes_back_to_the_model_as_a_clear_error(self):
-        self.use_google_source(token_reply=EXPIRED)
+        self.use_google_calendar(token_reply=EXPIRED)
         model = FakeModel([tool_call("calendar_list_events", FRIDAY_CALL), answer("Your Google sign-in has expired.")])
 
         result = agent.run_agent("What's on Friday?", NEW_YORK, client=model, now=NOW, actions=ActionLog())
@@ -261,9 +261,22 @@ class ThroughTheToolAndTheLoop(GoogleCase):
         self.assertIs(failed["is_error"], True)
         self.assertIn("scripts/google_signin.py", failed["content"])
 
+    def test_no_sign_in_at_all_goes_back_to_the_model_without_calling_google(self):
+        google = self.use_google_calendar()
+        swap = mock.patch.object(config, "GOOGLE_REFRESH_TOKEN", "")
+        swap.start()
+        self.addCleanup(swap.stop)
+        model = FakeModel([tool_call("calendar_list_events", FRIDAY_CALL), answer("Google Calendar isn't connected.")])
+
+        agent.run_agent("What's on Friday?", NEW_YORK, client=model, now=NOW, actions=ActionLog())
+
+        (failed,) = model.requests[1]["messages"][-1]["content"]
+        self.assertIs(failed["is_error"], True)
+        self.assertIn("isn't connected", failed["content"])
+        self.assertEqual(google.requests, [])
 
     def test_the_server_log_holds_no_dates_titles_or_tokens(self):
-        self.use_google_source(events=[DINNER])
+        self.use_google_calendar(events=[DINNER])
         model = FakeModel([tool_call("calendar_list_events", FRIDAY_CALL), answer("Dinner at 7 pm.")])
 
         with self.assertLogs(level="INFO") as logs:
@@ -284,19 +297,12 @@ class Settings(unittest.TestCase):
     def setUp(self):
         self.addCleanup(self.reload_config)
 
-    def test_the_made_up_calendar_needs_no_google_values(self):
-        self.reload_config(CALENDAR_SOURCE="fake")
-        self.assertEqual(config.CALENDAR_SOURCE, "fake")
+    def test_the_server_starts_without_the_google_values(self):
+        self.reload_config()
         self.assertEqual(config.GOOGLE_REFRESH_TOKEN, "")
 
-    def test_the_google_calendar_refuses_to_start_without_them(self):
-        with self.assertRaises(RuntimeError) as caught:
-            self.reload_config(CALENDAR_SOURCE="google", GOOGLE_CLIENT_ID="made-up", GOOGLE_CLIENT_SECRET="made-up")
-        self.assertIn("GOOGLE_REFRESH_TOKEN", str(caught.exception))
-
-    def test_the_google_calendar_starts_with_all_three(self):
+    def test_the_google_values_are_read_when_they_are_set(self):
         self.reload_config(
-            CALENDAR_SOURCE="google",
             GOOGLE_CLIENT_ID="made-up-id",
             GOOGLE_CLIENT_SECRET="made-up-secret",
             GOOGLE_REFRESH_TOKEN="made-up-token",

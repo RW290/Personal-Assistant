@@ -7,12 +7,12 @@ from fastapi.testclient import TestClient
 
 import agent
 import approvals
-import fake_calendar
 import main
 import webapp
 from action_log import ActionLog
 from approvals import AlreadyDecided, ApprovalQueue, NotFound
 from config import ASSISTANT_TOKEN
+from tests import fake_calendar
 from tests.fake_model import FakeModel, tool_call
 
 SIGNED_IN = {"X-Assistant-Token": ASSISTANT_TOKEN}
@@ -22,7 +22,7 @@ NOON = dt.datetime(2026, 3, 4, 12, 0, tzinfo=dt.timezone.utc)
 def add(queue: ApprovalQueue, summary: str = "Add “Lunch with Theo Lindqvist” to your calendar"):
     return queue.add(
         summary=summary,
-        service="Practice calendar (made-up events)",
+        service="Google Calendar",
         reason="A made-up reason.",
         tool="calendar_add_event",
         arguments={"title": "Lunch with Theo Lindqvist"},

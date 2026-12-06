@@ -6,7 +6,7 @@ I'm building it in small working steps, so I can explain how and why every part 
 
 This README is the plan, and the only place it's written down. [CLAUDE.md](CLAUDE.md) holds how I work with Claude Code, and pulls this file in.
 
-## Status (updated Dec 6)
+## Status (updated Dec 5)
 
 - **Done**
   - Milestone 0: Action button → Scribe → Claude Haiku → a task as JSON with the exact date, time and time zone (including zones I name and where I'll be). Deployed on Replit and working from my iPhone. The Mac test script's 11 spoken requests: 32 of 33 right over three runs.

@@ -13,6 +13,7 @@ KEEP_DAYS = 7
 class Approval(BaseModel):
     id: str
     summary: str  # written by code from the exact arguments, not by the model
+    service: str
     reason: str
     tool: str
     arguments: dict
@@ -39,12 +40,13 @@ class ApprovalQueue:
         self.lock = threading.Lock()
 
     def add(
-        self, *, summary: str, reason: str, tool: str, arguments: dict, tools_used: list[str], request: str,
-        request_id: str,
+        self, *, summary: str, service: str, reason: str, tool: str, arguments: dict, tools_used: list[str],
+        request: str, request_id: str,
     ) -> Approval:
         item = Approval(
             id=uuid.uuid4().hex,
             summary=summary,
+            service=service,
             reason=reason,
             tool=tool,
             arguments=arguments,

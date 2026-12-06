@@ -15,9 +15,12 @@ MAX_DAYS = 31
 MAX_EVENTS = 50
 
 SOURCES = {"fake": fake_calendar.list_events, "google": google_calendar.list_events}
+SERVICES = {"fake": "Practice calendar (made-up events)", "google": "Google Calendar"}
 
 if CALENDAR_SOURCE not in SOURCES:
     raise RuntimeError(f"CALENDAR_SOURCE must be one of: {', '.join(SOURCES)}")
+
+SERVICE = SERVICES[CALENDAR_SOURCE]
 
 DESCRIPTION = f"""Reads the user's calendar and lists the events between two dates. Both dates \
 are included. Use it for any question about what is on the calendar, when something is, or \
@@ -76,6 +79,16 @@ def list_events(arguments: ListEventsInput, local_tz: ZoneInfo, now: dt.datetime
     return json.dumps({"events": events[:MAX_EVENTS], "truncated": len(events) > MAX_EVENTS})
 
 
+def day(date: dt.date) -> str:
+    return f"{date:%a, %b} {date.day}"
+
+
+def describe(arguments: ListEventsInput) -> str:
+    if arguments.start_date == arguments.end_date:
+        return f"Looked at your calendar for {day(arguments.start_date)}"
+    return f"Looked at your calendar from {day(arguments.start_date)} to {day(arguments.end_date)}"
+
+
 CALENDAR_LIST_EVENTS = {
     "definition": {
         "name": NAME,
@@ -87,4 +100,7 @@ CALENDAR_LIST_EVENTS = {
     "input_model": ListEventsInput,
     "run": list_events,
     "is_write": False,
+    "label": "Look at your calendar",
+    "service": SERVICE,
+    "describe": describe,
 }

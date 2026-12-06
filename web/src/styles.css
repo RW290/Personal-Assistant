@@ -118,37 +118,23 @@ h2 {
 .status.failed {
   color: var(--danger);
 }
-
-dl {
-  margin: 0;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px 12px;
-  font-size: 15px;
-}
-dt {
+.status.pending {
   color: var(--muted);
 }
-dd {
+
+h3 {
+  margin: 14px 0 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+h3 + p {
   margin: 0;
 }
 
-code {
-  font-size: 13px;
-  background: var(--bg);
-  border-radius: 6px;
-  padding: 1px 6px;
-  margin-right: 4px;
-}
-
-pre {
-  background: var(--bg);
-  border-radius: 10px;
-  padding: 12px;
-  font-size: 13px;
-  overflow-x: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
+.proposal {
+  font-size: 18px;
+  font-weight: 600;
 }
 
 input {
@@ -187,10 +173,6 @@ button:disabled {
   background: none;
   color: var(--accent);
   padding: 8px 0;
-}
-
-.small {
-  font-size: 14px;
 }
 
 .refresh {
@@ -272,10 +254,4 @@ textarea {
 
 .result {
   color: var(--ok);
-}
-
-.note {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--muted);
 }

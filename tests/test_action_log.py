@@ -41,6 +41,9 @@ class TheActionLog(unittest.TestCase):
                 "error": None,
                 "duration_ms": 12,
                 "note": "",
+                "what": "",
+                "service": "",
+                "problem": "",
             },
         )
 

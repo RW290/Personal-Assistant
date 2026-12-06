@@ -1,0 +1,46 @@
+"""The database: Replit's Postgres. Every call opens its own connection, does its work and closes it."""
+import psycopg
+from psycopg.rows import dict_row
+
+TABLES = """
+CREATE TABLE IF NOT EXISTS approvals (
+    id text PRIMARY KEY,
+    summary text NOT NULL,
+    service text NOT NULL,
+    reason text NOT NULL,
+    tool text NOT NULL,
+    arguments jsonb NOT NULL,
+    tools_used jsonb NOT NULL,
+    request text NOT NULL,
+    request_id text NOT NULL,
+    status text NOT NULL,
+    created_at timestamptz NOT NULL,
+    decided_at timestamptz,
+    result text
+);
+CREATE TABLE IF NOT EXISTS actions (
+    id bigserial PRIMARY KEY,
+    time timestamptz NOT NULL,
+    request_id text NOT NULL,
+    request text NOT NULL,
+    tool text NOT NULL,
+    arguments jsonb NOT NULL,
+    reason text NOT NULL,
+    ok boolean NOT NULL,
+    error text,
+    duration_ms integer NOT NULL,
+    note text NOT NULL,
+    what text NOT NULL,
+    service text NOT NULL,
+    problem text NOT NULL
+);
+"""
+
+
+def connect(url: str) -> psycopg.Connection:
+    return psycopg.connect(url, row_factory=dict_row, connect_timeout=10)
+
+
+def create_tables(url: str) -> None:
+    with connect(url) as connection:
+        connection.execute(TABLES)

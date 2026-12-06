@@ -1,0 +1,193 @@
+"""The Postgres queue and log, against a real database. Skipped unless TEST_DATABASE_URL names one ending in _test."""
+import datetime as dt
+import os
+import unittest
+from unittest import mock
+
+from fastapi.testclient import TestClient
+
+import agent
+import approvals
+import db
+import fake_calendar
+import main
+import webapp
+from action_log import ActionLog, PostgresActionLog
+from approvals import AlreadyDecided, NotFound, PostgresApprovalQueue
+from config import ASSISTANT_TOKEN
+from tests.fake_model import FakeModel, tool_call
+
+URL = os.environ.get("TEST_DATABASE_URL", "")
+IS_A_TEST_DATABASE = URL.split("?")[0].endswith("_test")
+SIGNED_IN = {"X-Assistant-Token": ASSISTANT_TOKEN}
+NOON = dt.datetime(2026, 3, 4, 12, 0, tzinfo=dt.timezone.utc)
+
+
+def add(queue, summary: str = "Add “Lunch with Theo Lindqvist” to your calendar"):
+    return queue.add(
+        summary=summary,
+        service="Practice calendar (made-up events)",
+        reason="A made-up reason.",
+        tool="calendar_add_event",
+        arguments={"title": "Lunch with Theo Lindqvist", "duration_minutes": 60},
+        tools_used=["calendar_list_events"],
+        request="Add lunch with Theo",
+        request_id="made-up-request",
+    )
+
+
+def log_a_call(log, tool: str, now: dt.datetime) -> None:
+    log.add(
+        request_id="made-up-request",
+        request="What's on Friday?",
+        tool=tool,
+        arguments={"start_date": "2026-03-06", "reason": "A made-up reason."},
+        reason="A made-up reason.",
+        ok=False,
+        error="tool_error",
+        duration_ms=12,
+        what="Looked at your calendar for Fri, Mar 6",
+        service="Practice calendar (made-up events)",
+        problem="A made-up problem.",
+        now=now,
+    )
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class OnPostgres(unittest.TestCase):
+    def setUp(self):
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS approvals, actions")
+        self.queue, self.log = PostgresApprovalQueue(URL), PostgresActionLog(URL)
+
+
+class TheQueueOnPostgres(OnPostgres):
+    def test_an_item_is_still_there_after_a_restart_exactly_as_it_was_added(self):
+        item = add(self.queue)
+
+        after_a_restart = PostgresApprovalQueue(URL)
+
+        self.assertEqual(after_a_restart.list(), [item])
+        self.assertEqual(item.status, "pending")
+
+    def test_items_are_listed_newest_first_and_can_be_picked_by_status(self):
+        first, second = add(self.queue, "first"), add(self.queue, "second")
+        self.queue.decide(first.id, approve=False)
+
+        self.assertEqual([item.summary for item in self.queue.list()], ["second", "first"])
+        self.assertEqual([item.summary for item in self.queue.list("pending")], ["second"])
+        self.assertEqual([item.summary for item in self.queue.list("rejected")], ["first"])
+
+    def test_an_item_can_be_decided_only_once_even_from_another_copy_of_the_server(self):
+        item = add(self.queue)
+        another_copy = PostgresApprovalQueue(URL)
+
+        decided = self.queue.decide(item.id, approve=False)
+
+        self.assertEqual(decided.status, "rejected")
+        self.assertIsNotNone(decided.decided_at)
+        with self.assertRaises(AlreadyDecided):
+            another_copy.decide(item.id, approve=True)
+        with self.assertRaises(NotFound):
+            self.queue.decide("no-such-id", approve=True)
+
+    def test_finishing_records_how_the_write_went(self):
+        item = add(self.queue)
+        self.queue.decide(item.id, approve=True)
+
+        done = self.queue.finish(item.id, ok=False, result="Google said no.")
+
+        self.assertEqual((done.status, done.result), ("failed", "Google said no."))
+        self.assertEqual(self.queue.list("failed"), [done])
+
+    def test_a_decided_item_is_dropped_after_a_week_and_a_waiting_one_is_kept(self):
+        decided, waiting = add(self.queue, "decided"), add(self.queue, "waiting")
+        self.queue.decide(decided.id, approve=False)
+
+        later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=8)
+
+        self.assertEqual([item.summary for item in self.queue.list(now=later)], ["waiting"])
+        self.assertEqual([item.summary for item in PostgresApprovalQueue(URL).list()], ["waiting"])
+
+
+class TheActionLogOnPostgres(OnPostgres):
+    def test_an_entry_comes_back_the_same_as_from_the_log_in_memory(self):
+        in_memory = ActionLog()
+        log_a_call(in_memory, "calendar_list_events", NOON)
+        log_a_call(self.log, "calendar_list_events", NOON)
+
+        self.assertEqual(PostgresActionLog(URL).list(NOON), in_memory.list(NOON))
+
+    def test_the_newest_entry_comes_first(self):
+        log_a_call(self.log, "first", NOON)
+        log_a_call(self.log, "second", NOON + dt.timedelta(minutes=1))
+
+        newest_first = self.log.list(NOON + dt.timedelta(minutes=2))
+
+        self.assertEqual([entry["tool"] for entry in newest_first], ["second", "first"])
+
+    def test_entries_older_than_seven_days_are_dropped(self):
+        log_a_call(self.log, "old", NOON)
+        log_a_call(self.log, "recent", NOON + dt.timedelta(days=3))
+
+        almost_a_week = NOON + dt.timedelta(days=7) - dt.timedelta(seconds=1)
+        self.assertEqual([entry["tool"] for entry in self.log.list(almost_a_week)], ["recent", "old"])
+
+        a_week = NOON + dt.timedelta(days=7)
+        self.assertEqual([entry["tool"] for entry in self.log.list(a_week)], ["recent"])
+
+    def test_adding_drops_old_entries_too(self):
+        log_a_call(self.log, "old", NOON)
+        log_a_call(self.log, "new", NOON + dt.timedelta(days=8))
+
+        with db.connect(URL) as connection:
+            kept = connection.execute("SELECT tool FROM actions").fetchall()
+
+        self.assertEqual(kept, [{"tool": "new"}])
+
+
+class TheRoutesOnPostgres(OnPostgres):
+    def setUp(self):
+        super().setUp()
+        self.server = TestClient(main.app)
+        for target, name, value in (
+            (approvals, "approvals", self.queue),
+            (agent, "approvals", self.queue),
+            (webapp, "approvals", self.queue),
+            (agent, "action_log", self.log),
+            (webapp, "action_log", self.log),
+        ):
+            swap = mock.patch.object(target, name, value)
+            swap.start()
+            self.addCleanup(swap.stop)
+        self.addCleanup(fake_calendar.ADDED.clear)
+
+    def test_a_write_waits_in_the_database_runs_once_after_a_tap_and_is_logged_twice(self):
+        day = dt.date.today() + dt.timedelta(days=2)
+        call = {
+            "title": "Dinner with Alex Moreau",
+            "date": day.isoformat(),
+            "start_time": "19:00:00",
+            "duration_minutes": 60,
+            "time_zone": None,
+            "reason": "The user asked to add dinner with Alex.",
+        }
+        with mock.patch.object(agent, "claude", FakeModel([tool_call("calendar_add_event", call)])):
+            asked = self.server.post("/ask", json={"text": "Add dinner with Alex"}, headers=SIGNED_IN).json()
+
+        (waiting,) = self.server.get("/api/approvals?status=pending", headers=SIGNED_IN).json()
+        self.assertEqual(asked["waiting"], [waiting["id"]])
+        self.assertEqual(fake_calendar.ADDED, [])
+
+        done = self.server.post(f"/api/approvals/{waiting['id']}/approve", headers=SIGNED_IN).json()
+        again = self.server.post(f"/api/approvals/{waiting['id']}/approve", headers=SIGNED_IN)
+
+        self.assertEqual(done["status"], "done")
+        self.assertEqual(again.status_code, 409)
+        self.assertEqual(len(fake_calendar.ADDED), 1)
+        notes = [entry["note"] for entry in self.server.get("/api/actions", headers=SIGNED_IN).json()]
+        self.assertEqual(notes, ["ran after I approved it", "waiting for my approval"])
+
+
+if __name__ == "__main__":
+    unittest.main()

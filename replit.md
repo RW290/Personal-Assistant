@@ -8,7 +8,7 @@ This is the existing Python 3.12 / FastAPI backend for an iPhone Shortcut, plus 
 - `ELEVENLABS_API_KEY`: ElevenLabs speech-to-text access.
 - `ASSISTANT_TOKEN`: a strong shared secret, also entered in the Shortcut's `X-Assistant-Token` header.
 
-Optional, and not a secret: `CALENDAR_SOURCE` picks the calendar the agent reads. Unset, it is `fake`, a small made-up calendar; `google` is the owner's real calendar and needs the three `GOOGLE_` values.
+Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN`, which connect the owner's real Google calendar. Without them the server still starts, and a calendar question is answered with "Google Calendar isn't connected". For design work or a demo, run `python scripts/demo_server.py` instead of the usual server: it uses a made-up calendar and never touches the real one.
 
 Optional: `DATABASE_URL`, which Replit's Database tool sets on its own. With it, the approval queue and the action log are kept in Postgres, in two tables (`approvals`, `actions`) that the server creates when it starts; without it they are kept in memory. The workspace's `DATABASE_URL` is the development database. The production database holds the owner's real data: never read, query, change or copy it. Never set `TEST_DATABASE_URL` to either one: the tests that use it delete those tables.
 
@@ -30,7 +30,7 @@ Send a multipart `POST /voice` with an audio `file`, an optional IANA `timezone`
 
 Send a JSON `POST /ask` with `text`, an optional IANA `timezone`, and the `X-Assistant-Token` header to run the agent loop on a typed request. A successful response contains `message` (the answer) and `tool_calls`. With the server running, `python scripts/try_agent.py` sends five such questions; it needs a working Anthropic credential but no audio.
 
-`python -m unittest` runs the tests. They need no credentials and call no outside service: they replace the three required values with random ones for the test run and use a scripted fake model.
+`python -m unittest` runs the tests. They need no credentials and call no outside service: they replace the three required values with random ones for the test run, and use a scripted fake model and a made-up calendar (`tests/fake_calendar.py`).
 
 `scripts/try_m0.py` uses macOS speech tools and is not a Linux/Replit test runner. Publishing is a separate step; this workflow runs the development server only.
 

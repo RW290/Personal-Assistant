@@ -9,15 +9,16 @@ This README says what it is, what works today, the rules it lives by, how it wor
 ## Status (updated Dec 6)
 
 - **Works today** (on `main`, deployed on Replit): the Action button records what I say, ElevenLabs Scribe turns it into words, and Claude Haiku turns the words into a task as JSON with the exact date, time and time zone. 32 of 33 spoken test requests came out right over three runs. The web app's sign-in works, and the homepage and privacy policy are live on GitHub Pages.
-- **Built and in review** (PRs #14 to #21, not merged or deployed yet):
-  - my own agent loop with a calendar read tool, on a made-up calendar or my real Google calendar
+- **Built and in review** (PRs #14 to #22, not merged or deployed yet):
+  - my own agent loop with a calendar read tool, on my real Google calendar
   - a failed tool call goes back to Claude as an error it can act on
   - the action log of every tool call
   - the approval queue and the first write tool, `calendar_add_event`, which waits for my tap in the web app
   - the web app's Approvals, Ask and Activity screens, in plain words
   - run against the real Claude on the made-up calendar (Dec 6); not yet against my real Google calendar
   - the approval queue and the action log kept in Postgres, so a restart no longer loses what is waiting; run against a Postgres on the build machine, not yet against Replit's
-- **Next:** merge those in order, create the database on Replit (see Setup), run it against my real calendar, then the rest of Milestone 1: changing and deleting a calendar event, Google Tasks, `remember` and `forget`, and the replies queue.
+  - the made-up calendar moved out of the app and into the tests (Dec 6): the app itself only knows Google Calendar
+- **Next:** merge those in order, run the server once on Replit so it creates its tables (the database is already there, see Setup), do the Google sign-in and run it against my real calendar, then the rest of Milestone 1: changing and deleting a calendar event, Google Tasks, `remember` and `forget`, and the replies queue.
 
 ## What it does
 
@@ -143,7 +144,7 @@ It runs on the Messages API, in my own loop: every step is spelled out in the co
 
 **Version 1 (Milestone 1b, in `agent.py`).** What exists so far:
 
-- One read tool, `calendar_list_events`. The calendar it reads is chosen by one setting, `CALENDAR_SOURCE`: `fake` (the default: a small made-up calendar placed relative to today, so the next two weeks always have events; demos use it too) or `google` (my real primary calendar, read through Google's own Calendar API; the code can list events and nothing else). Either way the tool returns the same four fields per event, and an all-day event comes back as midnight to midnight.
+- One read tool, `calendar_list_events`. It reads my real primary calendar through Google's own Calendar API, and returns four fields per event (ID, title, start and end); an all-day event comes back as midnight to midnight. The app has no other calendar in it (decided Dec 6). The made-up calendar that tests and demos use lives in `tests/fake_calendar.py`, and the tests put it in Google Calendar's place. Until the Google sign-in is done, the server still starts, and a calendar question gets the answer that Google Calendar isn't connected.
 - It runs on Claude Haiku 5.5, named once as `AGENT_MODEL` in `config.py`.
 - `POST /ask` takes a typed request and the phone's time zone, runs the loop, and returns the answer with the tool calls it made.
 - One write tool, `calendar_add_event` (Milestone 1). It never adds anything itself. Code checks the call, works out the exact start and end (a zone I named wins; otherwise the phone's), writes the summary, and puts the write in the approval queue. The request ends there: the answer is written by code ("Waiting for your tap in the app: ..."), and Claude isn't asked again. It can't add all-day or repeating events, guests, a location or notes yet.
@@ -241,21 +242,24 @@ pip install -r requirements.txt
 uvicorn main:app --reload        # http://localhost:8000, web app at /app/
 python scripts/try_m0.py         # in a second terminal: eleven spoken test requests
 python scripts/try_agent.py      # in a second terminal: five typed questions for the agent loop
+python scripts/demo_server.py    # instead of uvicorn, for a demo: the same server on a made-up calendar
 python scripts/google_signin.py  # once, and again when the sign-in expires: see "Reading my real calendar"
 python -m unittest               # the tests: no keys needed, and nothing leaves the machine
 ```
 
-On Replit, [.replit](.replit) holds the setup: the `python-3.12` module (which has pip, so Replit installs `requirements.txt` on its own), a workflow that runs the server in the editor, and an Autoscale deployment that runs `python -m uvicorn main:app --host 0.0.0.0 --port 8000`. Every data request needs the `X-Assistant-Token` header (the Shortcut) or a signed-in web app session; anything else gets a 401. The built web app (`web/dist`) is committed, so Replit needs no Node; rebuild it before committing app changes. The Shortcut also sends a `timezone` form field (an IANA name like `America/New_York`) so "tomorrow at 5" means 5 wherever I am. `POST /ask` takes JSON instead: `text` (the request) and, optionally, `timezone`. `CALENDAR_SOURCE` picks the calendar the agent reads; it isn't a secret, and unset it means `fake`, the made-up calendar.
+On Replit, [.replit](.replit) holds the setup: the `python-3.12` module (which has pip, so Replit installs `requirements.txt` on its own), a workflow that runs the server in the editor, and an Autoscale deployment that runs `python -m uvicorn main:app --host 0.0.0.0 --port 8000`. Every data request needs the `X-Assistant-Token` header (the Shortcut) or a signed-in web app session; anything else gets a 401. The built web app (`web/dist`) is committed, so Replit needs no Node; rebuild it before committing app changes. The Shortcut also sends a `timezone` form field (an IANA name like `America/New_York`) so "tomorrow at 5" means 5 wherever I am. `POST /ask` takes JSON instead: `text` (the request) and, optionally, `timezone`.
 
-**Reading my real calendar** (`CALENDAR_SOURCE=google`):
+**Reading my real calendar** (the three `GOOGLE_` values):
 
 1. In the Google Cloud console, in the "Personal Assistant 101" project: turn on the Google Calendar API, add my work account as a test user, and make an OAuth client of type *Desktop app*.
 2. Put its client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 3. On my Mac, run `python scripts/google_signin.py`. The browser opens; sign in with the work account and allow "See, create, change, and delete events on Google calendars you own". The script prints one line, `GOOGLE_REFRESH_TOKEN=...`, once.
-4. Paste that line into `.env` and set `CALENDAR_SOURCE=google` there. In Replit Secrets, add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` and `CALENDAR_SOURCE` with the same values, then republish.
+4. Paste that line into `.env`. In Replit Secrets, add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN` with the same values, then republish.
 5. The refresh token is a key to my calendar: it never goes in chat, in the repo or in a log. While the Google app is in testing mode it stops working after 7 days; the assistant then answers "Google sign-in has expired", and step 3 gets a new one.
 
-With `CALENDAR_SOURCE=google` the server refuses to start unless all three Google values are set. With `fake` it needs none of them. Demos always use `fake`, so only made-up people appear on screen.
+The server starts without the three Google values, so the Action button's task mode keeps working before the sign-in is done. Until all three are set, a calendar question gets "Google Calendar isn't connected", and nothing is sent to Google.
+
+**Demos** run `python scripts/demo_server.py` in place of `uvicorn`. It is the same server with the made-up calendar from `tests/` in Google Calendar's place, so only made-up people appear on screen and nothing is read from or added to my real calendar. Cards and the Activity screen say "Practice calendar (made-up events)".
 
 **The database** (`DATABASE_URL`):
 
@@ -273,9 +277,8 @@ Without `DATABASE_URL` (on my Mac, in tests and in demos) the approval queue and
 | [main.py](main.py) | The web server: checks the token or web app session on every request, then `POST /voice` turns a recording into a task (or, with `VOICE_MODE=agent`, into an answer from the agent loop) and `POST /ask` answers a typed request with the agent loop |
 | [agent.py](agent.py) | The agent loop, version 1: sends Claude the request and the tool list, checks and runs the read tools it asks for, puts a write in the approval queue and stops, sends a failed call back as an error Claude can act on, records each call in the action log, and repeats until a final answer, 5 rounds at most. It also runs a write once I've approved it |
 | [action_log.py](action_log.py) | The action log: every tool call with its reason, whether it worked and how long it took. In Postgres when `DATABASE_URL` is set, in memory otherwise, dropping entries older than 7 days |
-| [calendar_tool.py](calendar_tool.py) | The `calendar_list_events` tool: what Claude sees (description, argument shape, examples), the code that runs it on the calendar `CALENDAR_SOURCE` names, and the plain words the web app shows for a call |
+| [calendar_tool.py](calendar_tool.py) | The `calendar_list_events` tool: what Claude sees (description, argument shape, examples), the code that runs it, and the plain words the web app shows for a call |
 | [calendar_write_tool.py](calendar_write_tool.py) | The `calendar_add_event` tool: what Claude sees, the code that checks a call and works out the exact start and end, the summary I approve, and the code that adds the event after my tap |
-| [fake_calendar.py](fake_calendar.py) | A small made-up calendar with made-up people, placed relative to today, for demos and tests. Events I approve are added to it in memory |
 | [google_calendar.py](google_calendar.py) | My real calendar: asks Google's Calendar API for the events between two dates on my primary calendar and returns each one's ID, title, start and end; and adds one event, which only happens after I approve it |
 | [google_auth.py](google_auth.py) | Google sign-in: builds the sign-in link, swaps the sign-in code for a refresh token, and turns the refresh token into a short-lived access token (kept in memory for about an hour) |
 | [errors.py](errors.py) | `ToolError`: a tool failure whose message says what went wrong and what to try next |
@@ -283,13 +286,14 @@ Without `DATABASE_URL` (on my Mac, in tests and in demos) the approval queue and
 | [approvals.py](approvals.py) | The approval queue: the item's shape, and adding, listing, deciding and finishing one. In Postgres when `DATABASE_URL` is set, in memory otherwise |
 | [db.py](db.py) | The database: the two tables, and opening a connection |
 | [web/](web/) | The React web app (Vite): sign-in, Approvals, Ask and Activity |
-| [config.py](config.py) | Reads the keys once (from `.env` locally, Replit Secrets when deployed) and refuses to start if one is missing. Also names the agent's model and reads `CALENDAR_SOURCE`; the three Google values are required only when it is `google`. `DATABASE_URL` is optional |
+| [config.py](config.py) | Reads the keys once (from `.env` locally, Replit Secrets when deployed) and refuses to start if one is missing. Also names the agent's model. The three Google values and `DATABASE_URL` are optional |
 | [speech.py](speech.py) | Sends audio to ElevenLabs Scribe and returns the words |
 | [task_parser.py](task_parser.py) | Asks Claude Haiku to fill in a fixed task shape (kind, title, date, time, time zone, notes), then code works out the exact moment with the right offset |
 | [scripts/try_m0.py](scripts/try_m0.py) | Speaks eleven requests with the Mac's voice, some as if the phone were in California, and checks each answer |
 | [scripts/try_agent.py](scripts/try_agent.py) | Sends five typed questions to a running server's `POST /ask` and prints each answer and the tools that were called, then how many tool calls the action log holds |
+| [scripts/demo_server.py](scripts/demo_server.py) | The server for demos: the made-up calendar from `tests/` stands in for Google Calendar, and the screens say so |
 | [scripts/google_signin.py](scripts/google_signin.py) | The one-time Google sign-in, run on my Mac: opens the browser, catches Google's reply on this machine, and prints the refresh token once. It writes no file |
-| [tests/](tests/) | Tests for the loop, the tools, the approval queue and its routes, `POST /ask`, `POST /voice`, the action log, the Google calendar and the sign-in script. They hand the loop a scripted fake model in place of Claude and the Google code a scripted fake Google, so they need no keys and no sign-in. The Postgres tests are skipped unless `TEST_DATABASE_URL` names a test database |
+| [tests/](tests/) | Tests for the loop, the tools, the approval queue and its routes, `POST /ask`, `POST /voice`, the action log, the Google calendar and the sign-in script. They hand the loop a scripted fake model in place of Claude, the tools a made-up calendar ([tests/fake_calendar.py](tests/fake_calendar.py): made-up people, placed relative to today so the next two weeks always have events) in place of Google Calendar, and the Google code a scripted fake Google, so they need no keys and no sign-in. The Postgres tests are skipped unless `TEST_DATABASE_URL` names a test database |
 | [docs/](docs/) | The homepage and privacy policy that Google's sign-in screen links to, served by GitHub Pages |
 
 ### iPhone Shortcut

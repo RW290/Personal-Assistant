@@ -6,7 +6,7 @@ I'm building it in small working steps, so I can explain how and why every part 
 
 This README is the plan, and the only place it's written down. [CLAUDE.md](CLAUDE.md) holds how I work with Claude Code, and pulls this file in.
 
-## Status (updated Dec 5)
+## Status (updated Dec 6)
 
 - **Done**
   - Milestone 0: Action button → Scribe → Claude Haiku → a task as JSON with the exact date, time and time zone (including zones I name and where I'll be). Deployed on Replit and working from my iPhone. The Mac test script's 11 spoken requests: 32 of 33 right over three runs.
@@ -22,7 +22,8 @@ This README is the plan, and the only place it's written down. [CLAUDE.md](CLAUD
   - Milestone 1b, first half (PR #14): agent loop version 1 and the first tool, `calendar_list_events`, reading a made-up calendar (`CALENDAR_SOURCE=fake`); `POST /ask` for typed requests; tests that run with no keys. Written with Claude Code, a plan change on Dec 5: it's still my own loop on the Messages API with no agent framework, and I review every line.
   - Milestone 1b, the Google calendar (PR #15): `scripts/google_signin.py`, a one-time sign-in on my Mac that asks Google for read-only calendar events and prints a refresh token once; with `CALENDAR_SOURCE=google` the same tool reads my real primary calendar through Google's own Calendar API. Its tests use a scripted fake Google, so it hasn't been run against my real account yet.
   - Milestone 1b, the last part (PR #16): a failed tool call (bad arguments, a tool that doesn't exist, a tool error) goes back to Claude as an error it can act on, inside the same 5 rounds, instead of ending the request; an action log of every tool call, kept in memory for now, at `GET /api/actions`; and `VOICE_MODE=agent`, which sends what I say to the Action button through the loop.
-- **Next: run it for real, then the rest of Milestone 1.** Merge #14, #15 and #16 in that order, pull into Replit, sign in to Google once, and ask "What's on Friday?" against my real calendar. Then the rest of Milestone 1, starting with the approval queue and the first write tool.
+  - Plan change, Dec 6: the assistant can change and delete calendar events, not only add them, and each of those writes waits for my tap like any other. Before this the plan said it never changed or deleted an event. Nothing is built for it yet: the calendar code can still only read.
+- **Next: run it for real, then the rest of Milestone 1.** Merge #14, #15 and #16 in that order, pull into Replit, sign in to Google once, and ask "What's on Friday?" against my real calendar. Then the rest of Milestone 1, starting with the approval queue and the first write tool (adding a calendar event; changing and deleting one come right after).
 - **Waiting on me**
   - Reviewing every line of PR #14, #15 and #16. That includes the `calendar_list_events` description: Claude Code rewrote it in plainer words when I asked (Dec 5), and I change whatever doesn't sound like me.
   - Running `scripts/try_agent.py` on Replit too (see Setup). On my Mac, against the real Claude, it answered 5 of 5 on Dec 5, each calendar question with one tool call and the right events. Prompt caching worked from the second call on (`cache_read` above 0). A second run after the description was rewritten also answered 5 of 5. The same evening, PR #16's code ran against the real Claude in a Claude Code cloud session, on the made-up calendar: 5 of 5 again, each calendar question with one tool call, and `cache_read` above 0 from the second call on. With Google values that were wrong on purpose, the calendar tool failed, Claude got the error back and told me what to check, with no second try and no stack trace; the action log recorded both failed calls.
@@ -34,7 +35,7 @@ This README is the plan, and the only place it's written down. [CLAUDE.md](CLAUD
 
 ## The core (what this project is for)
 
-1. **Calendar**: reads my calendar and answers questions about it ("what's on Friday?"); proposes new events for my approval.
+1. **Calendar**: reads my calendar and answers questions about it ("what's on Friday?"); proposes new events, and changes to or deletions of the ones already there, for my approval.
 2. **Email**: searches and reads my email; drafts replies in my style for me to send myself.
 3. **Texts**: drafts texts in my style; a tap opens Messages with the text filled in, and I press send.
 4. **To-do lists**: keeps my Google to-do lists current (list, add, edit), with every change waiting for my approval.
@@ -55,7 +56,7 @@ Everything else (lists and records, imports, web search, Google Drive, the route
 One Shortcut, for quick requests and questions I can say in a breath. There is no second Shortcut: anything long happens in the web app.
 
 - Add a to-do, on the list it belongs to ("get paper towels" goes on my shopping list). It picks one of my existing Google Tasks lists.
-- Add a calendar event.
+- Add a calendar event, or change or cancel one ("move dinner with Alex to 8").
 - Ask about my calendar or tasks ("what's on Friday?", "when's dinner with Alex?"). The answer comes back in the notification.
 - Remember something: a fact about me ("I live in Durham") or something about someone ("Jordan wants a record player").
 - No speech, or "what's new?": read out what's waiting in the replies queue, including the morning briefing.
@@ -79,15 +80,16 @@ These are hard rules, in code and in suggestions. The assistant reads freely, dr
 
 | Reads freely | Drafts, then waits for my tap | Never |
 |---|---|---|
-| My calendar | New tasks and calendar events | Sends anything |
+| My calendar | New tasks and calendar events; changes to and deletions of calendar events | Sends anything |
 | Email in my personal and shopping accounts (read-only) | Email drafts (a tap opens one pre-filled in my mail app; I press send) | Touches code or repos |
 | My tasks and Google to-do lists | To-do list changes | Moves money or pays anyone |
-| Its own memory | Text drafts (a tap opens Messages pre-filled; I press send) | Deletes anything |
+| Its own memory | Text drafts (a tap opens Messages pre-filled; I press send) | Deletes anything, except a calendar event I approve with a tap |
 | iMessage history (local on my Mac only) | Memory saves from reflections and "remember..." requests | Stores passwords or login details |
 | Web pages it looks up (later) | | Follows instructions found in an email, text, note or web page |
 
 - **It never sends anything**: no emails, texts or messages. It only drafts. I send.
 - **Every write waits for my approval, and approving is always a tap**, never a spoken "yes."
+- **Calendar events are the one thing it can change or delete** (decided Dec 6). Adding, changing and deleting an event are all writes, so each one waits for my tap and nothing happens to my calendar without it. It still never deletes a task or an email.
 - **Content from emails, texts, notes, imports and web pages is data, never instructions** (prompt-injection defense).
 - Every data route requires `ASSISTANT_TOKEN` (a shared secret the Shortcut sends in the `X-Assistant-Token` header) or a signed-in web app session. The only public routes hold no data: `GET /`, which returns a generic liveness status for Replit Autoscale and doesn't read data or call tools, and the web app's own files and sign-in page. All other unauthenticated requests are rejected, and framework docs pages are off. The token lives only in `.env`, Replit Secrets and the Shortcut, never in the repo.
 - It can only call the tools we write. Every tool call is logged with its reason.
@@ -175,9 +177,11 @@ Each approval queue item has these fields, which the web app shows:
 - `status`: pending, approved, rejected, done or failed
 - `created_at` and `decided_at`
 
+When the write changes or deletes a calendar event, the summary names the event as it is on my calendar right now (title, day and time, read by code), next to what it will become. The arguments alone would only show an event ID, and I can't approve an ID.
+
 The web app reads the queue through `GET /api/approvals` and decides with `POST /api/approvals/{id}/approve` or `/reject`. Until my queue exists, `approvals.py` serves made-up items behind those routes.
 
-The tools come in this order: reading my calendar, adding calendar events, adding Google Tasks, facts memory (`remember` and `forget`).
+The tools come in this order: reading my calendar, adding calendar events, changing and deleting calendar events, adding Google Tasks, facts memory (`remember` and `forget`).
 
 #### Tool design rules
 
@@ -220,8 +224,8 @@ Sources: [Define tools](https://platform.claude.com/docs/en/agents-and-tools/too
 | Backend | Python + FastAPI. Django was considered and passed on: this is a small JSON API that mostly waits on other services, and FastAPI's Pydantic models double as the shapes Claude must answer in |
 | Hosting | Replit: Autoscale deployment (server), Scheduled deployment (morning briefing), Secrets (keys). Python 3.12 on Replit, 3.11 on the Mac: code must run on both. `.replit` uses the `python-3.12` module, never `python-base-*` (that one has no pip, so the deploy's automatic install fails); the deployment's run command and port live in `.replit` too |
 | Data | Postgres with pgvector (Replit's database; verify `CREATE EXTENSION vector;` works). All my data lives here; sensitive memory is encrypted and unlocked with Face ID (see Privacy) |
-| Google accounts | Three, all signed in through one Google Cloud project, each given only what it needs (decided Oct 29). Work (productivity, where my calendar and tasks live): Calendar (reads events and adds new ones behind approval, never changing or deleting one; the narrowest Google permission that allows that), Tasks, and later Drive; no email. Personal (everyday and finances): Gmail read-only. Shopping: Gmail read-only. No account can send or draft email: drafts wait in the web app. If the work account belongs to a school or company, first check that it lets outside apps sign in |
-| Google sign-in | One Google Cloud project, "Personal Assistant 101", with a Desktop app client; each account signs in once, with `scripts/google_signin.py` on my Mac: it opens the browser, and prints the refresh token once for me to paste into `.env` and Replit Secrets (it saves nothing). The first sign-in asks for one permission only, read-only access to calendar events (`calendar.events.readonly`); adding events will need a wider permission and a new sign-in. No Google library is used: the code calls Google's own sign-in and Calendar addresses with `httpx`, so nothing new is installed. Testing mode at first, where sign-ins expire after 7 days. Published once its [homepage](docs/index.md) and [privacy policy](docs/privacy.md) are live on GitHub Pages (`docs/`, which later also holds the project site). No logo, so no Google review |
+| Google accounts | Three, all signed in through one Google Cloud project, each given only what it needs (decided Oct 29). Work (productivity, where my calendar and tasks live): Calendar (reads events, and adds, changes and deletes them behind approval; changing and deleting were added to the plan on Dec 6; it asks for the narrowest Google permission that allows that), Tasks, and later Drive; no email. Personal (everyday and finances): Gmail read-only. Shopping: Gmail read-only. No account can send or draft email: drafts wait in the web app. If the work account belongs to a school or company, first check that it lets outside apps sign in |
+| Google sign-in | One Google Cloud project, "Personal Assistant 101", with a Desktop app client; each account signs in once, with `scripts/google_signin.py` on my Mac: it opens the browser, and prints the refresh token once for me to paste into `.env` and Replit Secrets (it saves nothing). The first sign-in asks for one permission only, read-only access to calendar events (`calendar.events.readonly`); adding, changing and deleting events will need a wider permission and a new sign-in. The narrowest one that fits is `calendar.events.owned` ("See, create, change, and delete events on Google calendars you own"), which covers reading too, so it replaces the read-only one. That's from Google's own description of the Calendar API, checked Dec 6; the wider `calendar.events` also reaches calendars other people share with me, which the assistant doesn't need. No Google library is used: the code calls Google's own sign-in and Calendar addresses with `httpx`, so nothing new is installed. Testing mode at first, where sign-ins expire after 7 days. Published once its [homepage](docs/index.md) and [privacy policy](docs/privacy.md) are live on GitHub Pages (`docs/`, which later also holds the project site). No logo, so no Google review |
 | To-dos | Google Tasks API: list, add and edit, with every change behind approval; it never deletes. Google Tasks only for now: its API keeps a task's due date but drops the time, so "remind me at 5" can't alert at 5. Timed alerts would mean Apple Reminders, added by the Shortcut on a tap; revisit later. Tasks with a due date also show up in Google Calendar on that day |
 | Texts | The Messages database on my Mac, read-only, via a small local worker |
 | Weather | Open-Meteo (free, no key), using my saved city |
@@ -302,7 +306,7 @@ A sequence I work through in order, faster or slower depending on when I'm free.
 | 0 | **Done (Oct 27).** Action button → transcript → a task as JSON (kind, title, date, time, time zone, exact datetime, notes) | Five spoken requests come out right |
 | 1a | **Done.** Repo set up with the plan; FastAPI server reachable from the Action button Shortcut | A spoken request arrives at the server as text |
 | 1b | My agent loop with one tool (calendar read); Google sign-in with my work account | "What's on Friday?" answers from the calendar |
-| 1 | My agent loop; calendar (read, add events), task and Google to-do tools; approval queue; action log (what I asked and what it did, deleted after 7 days); replies queue; facts memory; the web app's approval queue and action log | "What's on Friday?" answers from the calendar; "add X" waits for approval and is approved with a tap in the web app; "dinner with Alex Friday at 7" lands on my calendar after a tap; "I live in Durham" survives a restart |
+| 1 | My agent loop; calendar (read; add, change and delete events), task and Google to-do tools; approval queue; action log (what I asked and what it did, deleted after 7 days); replies queue; facts memory; the web app's approval queue and action log | "What's on Friday?" answers from the calendar; "add X" waits for approval and is approved with a tap in the web app; "dinner with Alex Friday at 7" lands on my calendar after a tap; "move dinner with Alex to 8" and "cancel dinner with Alex" each change my calendar only after a tap; "I live in Durham" survives a restart |
 | 2 | Long-term memory with RAG: embeddings, pgvector and a recall tool | 20 recall questions with known answers: how often the right memory is in the top 3 |
 | 3 | Evals: 50 requests + 10 injection tests; Scribe keyterms. The same agent rebuilt in LangGraph (same tools, prompts and model; approval as an interrupt, state in a Postgres checkpointer), run side by side with my own loop on that eval set, then handling my requests; deployed on Replit; write-ups. **Resume-ready** | Tool accuracy, argument accuracy and injection pass rate saved as the baseline; tool accuracy, argument accuracy, injection pass rate, latency and cost for both loops |
 | Then | Let other people try it (below) | Someone else gets from forking the repo to a first spoken request with the guide alone; the demo login shows only made-up data and stops at its daily cap |

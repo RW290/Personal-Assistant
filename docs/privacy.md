@@ -1,12 +1,12 @@
 # Privacy policy
 
-*Personal Assistant 101. Last updated October 30, 2026.*
+*Personal Assistant 101. Last updated December 6, 2026.*
 
 Personal Assistant 101 is a personal project. I build it for myself and I'm its only user; it isn't offered to anyone else.
 
 ## What Google data it uses, and why
 
-- **Google Calendar:** reads my events to answer questions like "what's on Friday?", and adds events I approve with a tap. It never changes or deletes an event.
+- **Google Calendar:** reads my events to answer questions like "what's on Friday?", and adds, changes or deletes an event only when I approve that one change with a tap. It never changes my calendar on its own.
 - **Google Tasks:** adds tasks I approve with a tap.
 - **Gmail:** reads my email, read-only, to answer questions about it and to learn how I write. It can't send, draft or delete email.
 - **Google Drive (later):** reads my documents, read-only.

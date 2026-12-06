@@ -6,7 +6,7 @@ I'm building it in small working steps, so I can explain how and why every part 
 
 This README is the plan, and the only place it's written down. [CLAUDE.md](CLAUDE.md) holds how I work with Claude Code, and pulls this file in.
 
-## Status (updated Dec 5)
+## Status (updated Dec 6)
 
 - **Done**
   - Milestone 0: Action button → Scribe → Claude Haiku → a task as JSON with the exact date, time and time zone (including zones I name and where I'll be). Deployed on Replit and working from my iPhone. The Mac test script's 11 spoken requests: 32 of 33 right over three runs.
@@ -20,13 +20,15 @@ This README is the plan, and the only place it's written down. [CLAUDE.md](CLAUD
   - GitHub Pages, live from `docs/` on main (Nov 10): the [homepage](https://rw290.github.io/Personal-Assistant/) and [privacy policy](https://rw290.github.io/Personal-Assistant/privacy.html) that Google's sign-in screen links to.
   - Plan PR #13, merged Nov 11: the milestones as an ordered sequence, LangGraph from Milestone 3, the tool design rules, sensitive memory.
   - Milestone 1b, first half (PR #14): agent loop version 1 and the first tool, `calendar_list_events`, reading a made-up calendar (`CALENDAR_SOURCE=fake`); `POST /ask` for typed requests; tests that run with no keys. Written with Claude Code, a plan change on Dec 5: it's still my own loop on the Messages API with no agent framework, and I review every line.
-- **Next: the rest of Milestone 1b.** Google sign-in with my work account and `CALENDAR_SOURCE=google`, so the same tool reads my real calendar. Then sending bad arguments and tool errors back to the model instead of ending the request.
+  - Milestone 1b, the Google calendar (PR #15): `scripts/google_signin.py`, a one-time sign-in on my Mac that asks Google for read-only calendar events and prints a refresh token once; with `CALENDAR_SOURCE=google` the same tool reads my real primary calendar through Google's own Calendar API. Its tests use a scripted fake Google, so it hasn't been run against my real account yet.
+- **Next: the rest of Milestone 1b.** Signing in with my work account and asking "What's on Friday?" against my real calendar. Then sending bad arguments and tool errors back to the model instead of ending the request.
 - **Waiting on me**
-  - Reviewing every line of PR #14. That includes the `calendar_list_events` description: Claude Code rewrote it in plainer words when I asked (Dec 5), and I change whatever doesn't sound like me.
+  - Reviewing every line of PR #14 and PR #15. That includes the `calendar_list_events` description: Claude Code rewrote it in plainer words when I asked (Dec 5), and I change whatever doesn't sound like me.
   - Running `scripts/try_agent.py` on Replit too (see Setup). On my Mac, against the real Claude, it answered 5 of 5 on Dec 5, each calendar question with one tool call and the right events. Prompt caching worked from the second call on (`cache_read` above 0). A second run after the description was rewritten also answered 5 of 5.
   - The 4-line Milestone 0 write-up.
   - Updating the Shortcut to show the notification (see Setup).
-  - Google Cloud: the Calendar, Tasks and Gmail APIs turned on, my work account added as a test user, and a Desktop app client saved as `credentials.json`.
+  - Google Cloud: the Calendar API turned on (Tasks and Gmail when their tools are built), my work account added as a test user, and a Desktop app client, whose ID and secret go in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+  - Then the one-time sign-in: `python scripts/google_signin.py` on my Mac (see Setup). In testing mode it lasts 7 days.
   - Put the homepage and privacy policy links on Google's Branding page, and publish the app within 7 days of first signing in.
 
 ## The core (what this project is for)
@@ -151,11 +153,11 @@ It runs on the Messages API, in my own loop: every step is spelled out in the co
 
 **Version 1 (Milestone 1b, in `agent.py`).** What exists so far:
 
-- One read tool, `calendar_list_events`. The calendar it reads is chosen by one setting, `CALENDAR_SOURCE`: `fake` (the default: a small made-up calendar placed relative to today, so the next two weeks always have events; demos use it too) or, once Google sign-in is built, `google`.
+- One read tool, `calendar_list_events`. The calendar it reads is chosen by one setting, `CALENDAR_SOURCE`: `fake` (the default: a small made-up calendar placed relative to today, so the next two weeks always have events; demos use it too) or `google` (my real primary calendar, read through Google's own Calendar API; the code can list events and nothing else). Either way the tool returns the same four fields per event, and an all-day event comes back as midnight to midnight.
 - It runs on Claude Haiku 5.5, named once as `AGENT_MODEL` in `config.py`.
 - `POST /ask` takes a typed request and the phone's time zone, runs the loop, and returns the answer with the tool calls it made.
 - Write tools don't exist yet. The place where one would go to the approval queue is marked in the loop, and until the queue exists a write tool is refused.
-- For now a bad argument or a tool error ends the request with a short error. Telling the model, so it can try again (step 4), comes in a later change.
+- For now a bad argument or a tool error ends the request with a short error. Telling the model, so it can try again (step 4), comes in a later change. When Google says the sign-in has expired or was revoked, the error says to run the sign-in script again.
 - Until the action log exists, each tool call and its reason come back with the answer instead of being saved. Server logs still hold no content.
 
 When a request is ambiguous (two people with the same name, a missing date), it asks one short question instead of guessing, and the question comes back in the notification. Whether a second Action button press continues the same conversation is an open question (see Open questions).
@@ -217,7 +219,7 @@ Sources: [Define tools](https://platform.claude.com/docs/en/agents-and-tools/too
 | Hosting | Replit: Autoscale deployment (server), Scheduled deployment (morning briefing), Secrets (keys). Python 3.12 on Replit, 3.11 on the Mac: code must run on both. `.replit` uses the `python-3.12` module, never `python-base-*` (that one has no pip, so the deploy's automatic install fails); the deployment's run command and port live in `.replit` too |
 | Data | Postgres with pgvector (Replit's database; verify `CREATE EXTENSION vector;` works). All my data lives here; sensitive memory is encrypted and unlocked with Face ID (see Privacy) |
 | Google accounts | Three, all signed in through one Google Cloud project, each given only what it needs (decided Oct 29). Work (productivity, where my calendar and tasks live): Calendar (reads events and adds new ones behind approval, never changing or deleting one; the narrowest Google permission that allows that), Tasks, and later Drive; no email. Personal (everyday and finances): Gmail read-only. Shopping: Gmail read-only. No account can send or draft email: drafts wait in the web app. If the work account belongs to a school or company, first check that it lets outside apps sign in |
-| Google sign-in | One Google Cloud project, "Personal Assistant 101", with a Desktop app client; each account signs in once. Testing mode at first, where sign-ins expire after 7 days. Published once its [homepage](docs/index.md) and [privacy policy](docs/privacy.md) are live on GitHub Pages (`docs/`, which later also holds the project site). No logo, so no Google review |
+| Google sign-in | One Google Cloud project, "Personal Assistant 101", with a Desktop app client; each account signs in once, with `scripts/google_signin.py` on my Mac: it opens the browser, and prints the refresh token once for me to paste into `.env` and Replit Secrets (it saves nothing). The first sign-in asks for one permission only, read-only access to calendar events (`calendar.events.readonly`); adding events will need a wider permission and a new sign-in. No Google library is used: the code calls Google's own sign-in and Calendar addresses with `httpx`, so nothing new is installed. Testing mode at first, where sign-ins expire after 7 days. Published once its [homepage](docs/index.md) and [privacy policy](docs/privacy.md) are live on GitHub Pages (`docs/`, which later also holds the project site). No logo, so no Google review |
 | To-dos | Google Tasks API: list, add and edit, with every change behind approval; it never deletes. Google Tasks only for now: its API keeps a task's due date but drops the time, so "remind me at 5" can't alert at 5. Timed alerts would mean Apple Reminders, added by the Shortcut on a tap; revisit later. Tasks with a due date also show up in Google Calendar on that day |
 | Texts | The Messages database on my Mac, read-only, via a small local worker |
 | Weather | Open-Meteo (free, no key), using my saved city |
@@ -410,26 +412,41 @@ pip install -r requirements.txt
 uvicorn main:app --reload        # http://localhost:8000, web app at /app/
 python scripts/try_m0.py         # in a second terminal: eleven spoken test requests
 python scripts/try_agent.py      # in a second terminal: five typed questions for the agent loop
+python scripts/google_signin.py  # once, and again when the sign-in expires: see "Reading my real calendar"
 python -m unittest               # the tests: no keys needed, and nothing leaves the machine
 ```
 
 On Replit, [.replit](.replit) holds the setup: the `python-3.12` module (which has pip, so Replit installs `requirements.txt` on its own), a workflow that runs the server in the editor, and an Autoscale deployment that runs `python -m uvicorn main:app --host 0.0.0.0 --port 8000`. Every data request needs the `X-Assistant-Token` header (the Shortcut) or a signed-in web app session; anything else gets a 401. The built web app (`web/dist`) is committed, so Replit needs no Node; rebuild it before committing app changes. The Shortcut also sends a `timezone` form field (an IANA name like `America/New_York`) so "tomorrow at 5" means 5 wherever I am. `POST /ask` takes JSON instead: `text` (the request) and, optionally, `timezone`. `CALENDAR_SOURCE` picks the calendar the agent reads; it isn't a secret, and unset it means `fake`, the made-up calendar.
+
+**Reading my real calendar** (`CALENDAR_SOURCE=google`):
+
+1. In the Google Cloud console, in the "Personal Assistant 101" project: turn on the Google Calendar API, add my work account as a test user, and make an OAuth client of type *Desktop app*.
+2. Put its client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+3. On my Mac, run `python scripts/google_signin.py`. The browser opens; sign in with the work account and allow "View events on all your calendars". The script prints one line, `GOOGLE_REFRESH_TOKEN=...`, once.
+4. Paste that line into `.env` and set `CALENDAR_SOURCE=google` there. In Replit Secrets, add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` and `CALENDAR_SOURCE` with the same values, then republish.
+5. The refresh token is a key to my calendar: it never goes in chat, in the repo or in a log. While the Google app is in testing mode it stops working after 7 days; the assistant then answers "Google sign-in has expired", and step 3 gets a new one.
+
+With `CALENDAR_SOURCE=google` the server refuses to start unless all three Google values are set. With `fake` it needs none of them. Demos always use `fake`, so only made-up people appear on screen.
 
 | File | What it does |
 |---|---|
 | [main.py](main.py) | The web server: checks the token or web app session on every request, then `POST /voice` turns a recording into a task and `POST /ask` answers a typed request with the agent loop |
 | [agent.py](agent.py) | The agent loop, version 1: sends Claude the request and the tool list, checks and runs the tool calls it asks for, and repeats until a final answer, 5 rounds at most |
 | [calendar_tool.py](calendar_tool.py) | The `calendar_list_events` tool: what Claude sees (description, argument shape, examples) and the code that runs it on the calendar `CALENDAR_SOURCE` names |
-| [fake_calendar.py](fake_calendar.py) | A small made-up calendar with made-up people, placed relative to today, for demos and until Google sign-in is built |
+| [fake_calendar.py](fake_calendar.py) | A small made-up calendar with made-up people, placed relative to today, for demos and tests |
+| [google_calendar.py](google_calendar.py) | My real calendar: asks Google's Calendar API for the events between two dates on my primary calendar and returns each one's ID, title, start and end. It can only read |
+| [google_auth.py](google_auth.py) | Google sign-in: builds the sign-in link, swaps the sign-in code for a refresh token, and turns the refresh token into a short-lived access token (kept in memory for about an hour) |
+| [errors.py](errors.py) | `ToolError`: a tool failure whose message says what went wrong and what to try next |
 | [webapp.py](webapp.py) | The web app's server side: sign-in, the approval routes, and serving the built app at `/app` |
 | [approvals.py](approvals.py) | The approval item's shape, and made-up items until my approval queue exists |
 | [web/](web/) | The React web app (Vite): sign-in and the approval queue |
-| [config.py](config.py) | Reads the keys once (from `.env` locally, Replit Secrets when deployed) and refuses to start if one is missing. Also names the agent's model and reads `CALENDAR_SOURCE` |
+| [config.py](config.py) | Reads the keys once (from `.env` locally, Replit Secrets when deployed) and refuses to start if one is missing. Also names the agent's model and reads `CALENDAR_SOURCE`; the three Google values are required only when it is `google` |
 | [speech.py](speech.py) | Sends audio to ElevenLabs Scribe and returns the words |
 | [task_parser.py](task_parser.py) | Asks Claude Haiku to fill in a fixed task shape (kind, title, date, time, time zone, notes), then code works out the exact moment with the right offset |
 | [scripts/try_m0.py](scripts/try_m0.py) | Speaks eleven requests with the Mac's voice, some as if the phone were in California, and checks each answer |
 | [scripts/try_agent.py](scripts/try_agent.py) | Sends five typed questions to a running server's `POST /ask` and prints each answer and the tools that were called |
-| [tests/](tests/) | Tests for the loop, the tool and `POST /ask`. They hand the loop a scripted fake model in place of Claude, so they need no keys |
+| [scripts/google_signin.py](scripts/google_signin.py) | The one-time Google sign-in, run on my Mac: opens the browser, catches Google's reply on this machine, and prints the refresh token once. It writes no file |
+| [tests/](tests/) | Tests for the loop, the tool, `POST /ask`, the Google calendar and the sign-in script. They hand the loop a scripted fake model in place of Claude and the Google code a scripted fake Google, so they need no keys and no sign-in |
 | [docs/](docs/) | The homepage and privacy policy that Google's sign-in screen links to, served by GitHub Pages |
 
 ### iPhone Shortcut

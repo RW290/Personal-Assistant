@@ -1,4 +1,4 @@
-"""The agent loop, version 1: Claude plus tools, in my own loop on the Messages API (README, "The agent loop")."""
+"""The agent loop, version 1: Claude plus tools, in my own loop on the Messages API."""
 import datetime as dt
 import logging
 import time

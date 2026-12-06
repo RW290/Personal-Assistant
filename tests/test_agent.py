@@ -2,11 +2,15 @@
 import datetime as dt
 import json
 import unittest
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 import agent
 import calendar_tool
+import calendar_write_tool
+import fake_calendar
 from action_log import ActionLog
+from approvals import ApprovalQueue
 from errors import ToolError
 from tests.fake_model import FakeModel, answer, cut_off_tool_call, tool_call
 
@@ -16,8 +20,23 @@ FRIDAY = "2026-03-06"
 FRIDAY_CALL = {"start_date": FRIDAY, "end_date": FRIDAY, "reason": "The user asked about Friday."}
 
 
-def run(request: str, model: FakeModel, actions: ActionLog | None = None) -> dict:
-    return agent.run_agent(request, NEW_YORK, client=model, now=NOW, actions=actions or ActionLog())
+DINNER_CALL = {
+    "title": "Dinner with Alex Moreau",
+    "date": FRIDAY,
+    "start_time": "19:00:00",
+    "duration_minutes": 120,
+    "time_zone": None,
+    "reason": "The user asked to add dinner with Alex on Friday at 7.",
+}
+DINNER_SUMMARY = "Add “Dinner with Alex Moreau” to your calendar on Fri, Mar 6, 7:00 PM to 9:00 PM (America/New_York)"
+
+
+def run(
+    request: str, model: FakeModel, actions: ActionLog | None = None, queue: ApprovalQueue | None = None
+) -> dict:
+    return agent.run_agent(
+        request, NEW_YORK, client=model, now=NOW, actions=actions or ActionLog(), queue=queue or ApprovalQueue()
+    )
 
 
 def tool_results(model: FakeModel, request_number: int) -> list:
@@ -30,7 +49,9 @@ class AnswersDirectly(unittest.TestCase):
 
         result = run("What can you do?", model)
 
-        self.assertEqual(result, {"answer": "I can read your calendar.", "tool_calls": [], "rounds": 1})
+        self.assertEqual(
+            result, {"answer": "I can read your calendar.", "tool_calls": [], "rounds": 1, "waiting": []}
+        )
         self.assertEqual(len(model.requests), 1)
 
     def test_the_request_carries_the_model_the_tool_and_the_date_from_code(self):
@@ -41,7 +62,10 @@ class AnswersDirectly(unittest.TestCase):
         sent = model.requests[0]
         self.assertEqual(sent["model"], "claude-haiku-5-5")
         self.assertEqual(sent["max_tokens"], agent.MAX_TOKENS)
-        self.assertEqual(sent["tools"], [calendar_tool.CALENDAR_LIST_EVENTS["definition"]])
+        self.assertEqual(
+            sent["tools"],
+            [calendar_tool.CALENDAR_LIST_EVENTS["definition"], calendar_write_tool.CALENDAR_ADD_EVENT["definition"]],
+        )
         self.assertEqual(sent["messages"], [{"role": "user", "content": "Hi"}])
         fixed, dates = sent["system"]
         self.assertEqual(fixed["cache_control"], {"type": "ephemeral"})
@@ -300,21 +324,132 @@ class OtherWaysARequestCanEnd(unittest.TestCase):
 
         self.assertEqual(caught.exception.kind, "cut_off")
 
-    def test_a_write_tool_is_refused_because_there_is_no_approval_queue_yet(self):
-        tool = agent.TOOLS_BY_NAME["calendar_list_events"]
-        ran = []
-        original = tool["run"]
-        tool["run"] = lambda *args: ran.append(args) or "{}"
-        tool["is_write"] = True
-        self.addCleanup(tool.__setitem__, "is_write", False)
-        self.addCleanup(tool.__setitem__, "run", original)
-        model = FakeModel([tool_call("calendar_list_events", FRIDAY_CALL)])
 
-        with self.assertRaises(agent.AgentError) as caught:
-            run("Add dinner on Friday", model)
 
-        self.assertEqual(caught.exception.kind, "write_tool")
-        self.assertEqual(ran, [])
+class AWriteWaitsForApproval(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(fake_calendar.ADDED.clear)
+        self.queue, self.actions = ApprovalQueue(), ActionLog()
+
+    def ask(self, replies: list, request: str = "Add dinner with Alex on Friday at 7") -> tuple[dict, FakeModel]:
+        model = FakeModel(replies)
+        return run(request, model, self.actions, self.queue), model
+
+    def test_a_write_goes_to_the_queue_and_nothing_is_added(self):
+        result, model = self.ask([tool_call("calendar_add_event", DINNER_CALL)])
+
+        (item,) = self.queue.list()
+        self.assertEqual(item.status, "pending")
+        self.assertEqual(item.summary, DINNER_SUMMARY)
+        self.assertEqual(item.reason, DINNER_CALL["reason"])
+        self.assertEqual(item.tool, "calendar_add_event")
+        self.assertEqual(
+            item.arguments,
+            {
+                "title": "Dinner with Alex Moreau",
+                "start": "2026-03-06T19:00:00-05:00",
+                "end": "2026-03-06T21:00:00-05:00",
+                "time_zone": "America/New_York",
+            },
+        )
+        self.assertEqual(item.request, "Add dinner with Alex on Friday at 7")
+        self.assertEqual(fake_calendar.ADDED, [])
+        self.assertEqual(result["waiting"], [item.id])
+
+    def test_the_request_ends_there_with_an_answer_written_by_code(self):
+        result, model = self.ask([tool_call("calendar_add_event", DINNER_CALL)])
+
+        self.assertEqual(result["answer"], f"Waiting for your tap in the app: {DINNER_SUMMARY}.")
+        self.assertEqual(result["rounds"], 1)
+        self.assertEqual(len(model.requests), 1)
+
+    def test_the_item_names_the_read_tools_used_on_the_way(self):
+        self.ask([tool_call("calendar_list_events", FRIDAY_CALL), tool_call("calendar_add_event", DINNER_CALL)])
+
+        (item,) = self.queue.list()
+        self.assertEqual(item.tools_used, ["calendar_list_events"])
+
+    def test_the_action_log_says_it_is_waiting(self):
+        self.ask([tool_call("calendar_add_event", DINNER_CALL)])
+
+        (entry,) = self.actions.list()
+        self.assertEqual(entry["tool"], "calendar_add_event")
+        self.assertEqual(entry["ok"], True)
+        self.assertEqual(entry["note"], "waiting for my approval")
+
+    def test_a_start_time_that_has_passed_goes_back_to_claude_and_nothing_is_queued(self):
+        yesterday = {**DINNER_CALL, "date": "2026-03-03"}
+
+        result, model = self.ask([tool_call("calendar_add_event", yesterday), answer("Which day did you mean?")])
+
+        (sent_back,) = tool_results(model, 1)
+        self.assertEqual(sent_back["is_error"], True)
+        self.assertIn("already passed", sent_back["content"])
+        self.assertEqual(self.queue.list(), [])
+        self.assertEqual(result["answer"], "Which day did you mean?")
+
+    def test_a_made_up_time_zone_goes_back_to_claude(self):
+        result, model = self.ask(
+            [tool_call("calendar_add_event", {**DINNER_CALL, "time_zone": "Mars/Olympus"}), answer("Sorry.")]
+        )
+
+        self.assertIn("not a time zone name", tool_results(model, 1)[0]["content"])
+        self.assertEqual(self.queue.list(), [])
+
+    def test_a_zone_the_user_named_wins_over_the_phones(self):
+        self.ask([tool_call("calendar_add_event", {**DINNER_CALL, "time_zone": "America/Los_Angeles"})])
+
+        (item,) = self.queue.list()
+        self.assertEqual(item.arguments["start"], "2026-03-06T19:00:00-08:00")
+        self.assertIn("(America/Los_Angeles)", item.summary)
+
+    def test_an_event_keeps_its_length_across_a_daylight_saving_change(self):
+        late = {**DINNER_CALL, "date": "2026-03-07", "start_time": "23:00:00", "duration_minutes": 240}
+
+        self.ask([tool_call("calendar_add_event", late)])
+
+        (item,) = self.queue.list()
+        self.assertEqual(item.arguments["end"], "2026-03-08T04:00:00-04:00")
+        self.assertIn("11:00 PM to Sun, Mar 8, 4:00 AM", item.summary)
+
+
+class RunningAnApprovedWrite(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(fake_calendar.ADDED.clear)
+        self.queue, self.actions = ApprovalQueue(), ActionLog()
+        run("Add dinner", FakeModel([tool_call("calendar_add_event", DINNER_CALL)]), self.actions, self.queue)
+        (self.item,) = self.queue.list()
+
+    def test_it_adds_the_event_exactly_as_it_was_queued(self):
+        ok, result = agent.run_approved(self.item, self.actions)
+
+        self.assertEqual((ok, result), (True, "Added to your calendar."))
+        (event,) = fake_calendar.list_events(dt.date(2026, 3, 6), dt.date(2026, 3, 6), NEW_YORK, NOW.date())[-1:]
+        self.assertEqual(event["title"], "Dinner with Alex Moreau")
+        self.assertEqual(event["start"], "2026-03-06T19:00:00-05:00")
+
+    def test_the_action_log_records_the_run_under_the_same_request(self):
+        agent.run_approved(self.item, self.actions)
+
+        ran, queued = self.actions.list()
+        self.assertEqual(ran["note"], "ran after I approved it")
+        self.assertEqual(ran["request_id"], queued["request_id"])
+        self.assertEqual(ran["arguments"], self.item.arguments)
+
+    def test_a_failure_comes_back_as_words_and_is_recorded(self):
+        def refuse(*args):
+            raise ToolError("Couldn't reach Google Calendar, so the event may not have been added.")
+
+        swap = mock.patch.dict(calendar_write_tool.SOURCES, {"fake": refuse})
+        swap.start()
+        self.addCleanup(swap.stop)
+
+        ok, result = agent.run_approved(self.item, self.actions)
+
+        self.assertEqual(ok, False)
+        self.assertIn("Couldn't reach Google Calendar", result)
+        self.assertEqual(self.actions.list()[0]["ok"], False)
+        self.assertEqual(fake_calendar.ADDED, [])
 
 
 if __name__ == "__main__":

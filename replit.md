@@ -8,7 +8,7 @@ This is the existing Python 3.12 / FastAPI backend for an iPhone Shortcut, plus 
 - `ELEVENLABS_API_KEY`: ElevenLabs speech-to-text access.
 - `ASSISTANT_TOKEN`: a strong shared secret, also entered in the Shortcut's `X-Assistant-Token` header.
 
-Optional, and not a secret: `CALENDAR_SOURCE` picks the calendar the agent reads. Unset, it is `fake`, a small made-up calendar; no other value is supported yet.
+Optional, and not a secret: `CALENDAR_SOURCE` picks the calendar the agent reads. Unset, it is `fake`, a small made-up calendar; `google` is the owner's real calendar and needs the three `GOOGLE_` values.
 
 Use Replit Secrets or a supported integration to supply credentials. Never put their values in code, logs, or documentation. The server intentionally refuses to start if any required value is missing.
 
@@ -31,3 +31,15 @@ Send a JSON `POST /ask` with `text`, an optional IANA `timezone`, and the `X-Ass
 `python -m unittest` runs the tests. They need no credentials and call no outside service: they replace the three required values with random ones for the test run and use a scripted fake model.
 
 `scripts/try_m0.py` uses macOS speech tools and is not a Linux/Replit test runner. Publishing is a separate step; this workflow runs the development server only.
+
+## Restyling the web app
+
+The web app's source is `web/src` (React, built by Vite), and its look is `web/src/styles.css`. Design work is welcome there. Keep these as they are:
+
+- The calls in `web/src/api.js` and the server routes they use. The server is the source of truth for what is waiting.
+- Each approval's `summary`, shown word for word. Code writes it from the exact arguments, so what is approved is exactly what runs.
+- Approve and Reject as buttons a person taps. Nothing approves on its own, on a timer or in bulk.
+- `web/public/sw.js` caching only the app's own files under `/app/`, never `/api` or `/ask`, so no personal data is stored on the phone.
+- Dependencies: React and Vite only. Ask before adding a UI kit or any other package.
+
+After a change, run `npm run build` in `web/` and commit `web/dist` with it, because the server serves the built files. Never add real names, events or other personal data to the code or to screenshots: the repository is public.

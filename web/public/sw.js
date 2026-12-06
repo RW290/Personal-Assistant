@@ -1,6 +1,4 @@
-// The service worker is what makes the app installable and quick to open.
-// It caches only the app's own files under /app/ (HTML, scripts, styles, icons).
-// It never touches /api, so my data is always fetched fresh and never stored on the phone.
+// Caches only the app's own files under /app/, never /api, so my data is never stored on the phone.
 const CACHE = "assistant-app-v1";
 
 self.addEventListener("install", () => self.skipWaiting());

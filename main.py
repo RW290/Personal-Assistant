@@ -1,16 +1,14 @@
-"""The assistant's web server. Milestone 0: a voice recording in, a task out as JSON.
-It also serves the web app (see webapp.py).
-
-Run locally:  uvicorn main:app --reload
-"""
+"""The assistant's web server: POST /voice, POST /ask and the web app. Run locally: uvicorn main:app --reload"""
 import hmac
 import logging
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from agent import AgentError, run_agent
 from config import ASSISTANT_TOKEN
 from speech import TranscriptionError, transcribe
 from task_parser import (
@@ -25,6 +23,7 @@ from webapp import SESSION_COOKIE, mount_app, valid_session
 from webapp import router as web_router
 
 MAX_AUDIO_BYTES = 25 * 1024 * 1024  # a minute of iPhone audio is about 1 MB
+MAX_ASK_CHARACTERS = 2000
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("assistant")
@@ -34,8 +33,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 def error_body(code: int, message: str) -> dict:
-    """Every error has the same shape, so the Shortcut can show it as is: a title with an
-    X and the error code, and a one-line message. `detail` is what the web app reads."""
+    # One shape for every error, so the Shortcut can show it as is. `detail` is what the web app reads.
     return {"ok": False, "code": code, "title": f"\u2717 Error {code}", "message": message, "detail": message}
 
 
@@ -57,7 +55,7 @@ async def unexpected_error(request: Request, error: Exception):
 
 
 def is_public(request: Request) -> bool:
-    """The only routes anyone may reach. None of them hold data."""
+    # The only routes anyone may reach. None of them hold data.
     method, path = request.method, request.url.path
     return (
         (method == "GET" and path == "/")  # Replit's health check
@@ -68,14 +66,11 @@ def is_public(request: Request) -> bool:
 
 @app.middleware("http")
 async def require_sign_in(request: Request, call_next):
-    """Reject every request that isn't public and carries neither the token (the Shortcut)
-    nor a signed-in session (the web app), before it reaches any route."""
     if is_public(request):
         return await call_next(request)
 
     token = request.headers.get("x-assistant-token", "")
-    # compare_digest takes the same time no matter where the strings differ, so nobody
-    # can guess the token one character at a time by timing how fast we say no.
+    # compare_digest takes the same time wherever the strings differ, so the token can't be guessed by timing.
     has_token = hmac.compare_digest(token.encode(), ASSISTANT_TOKEN.encode())
     if not (has_token or valid_session(request.cookies.get(SESSION_COOKIE, ""))):
         return JSONResponse(error_body(401, "Not signed in. Check the token in the Shortcut."), status_code=401)
@@ -84,17 +79,11 @@ async def require_sign_in(request: Request, call_next):
 
 @app.get("/")
 def health():
-    """Minimal public response for Replit's Autoscale health check."""
     return {"status": "ok"}
 
 
 @app.post("/voice")
 def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
-    """Transcribe a recording from the iPhone Shortcut and turn it into a task.
-
-    `timezone` is where the phone is right now (an IANA name like America/New_York),
-    so "tomorrow at 5" means 5 where I am, even when I travel.
-    """
     local_tz = get_timezone(timezone)
     if local_tz is None:
         raise HTTPException(400, f"Unknown time zone {timezone!r}.")
@@ -117,17 +106,51 @@ def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
         log.error("task parsing failed: %s", e)
         raise HTTPException(502, str(e))
 
-    # Logs never hold what I said: they sit on Replit's servers, outside the one place
-    # (the database) where I can see and delete my data. Sizes and kinds only.
+    # Sizes and kinds only, never content: I can't view or delete what sits in Replit's logs.
     log.info("voice: %d bytes of audio, %d characters, kind=%s", len(audio), len(transcript), task["kind"])
     return {
-        # Ready to show on the phone as is: the Shortcut puts these in a notification.
         "ok": True,
         "title": "\u2713 Received",
         "message": describe_task(task, local_tz),
         "app_url": None,  # Milestone 1: a link to the approval this request created
         "transcript": transcript,
         "task": task,
+    }
+
+
+class Ask(BaseModel):
+    text: str
+    timezone: str = DEFAULT_TIMEZONE
+
+
+@app.post("/ask")
+def ask(body: Ask):
+    local_tz = get_timezone(body.timezone)
+    if local_tz is None:
+        raise HTTPException(400, f"Unknown time zone {body.timezone!r}.")
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "There's no request to answer.")
+    if len(text) > MAX_ASK_CHARACTERS:
+        raise HTTPException(413, "That request is too long.")
+
+    try:
+        result = run_agent(text, local_tz)
+    except AgentError as e:
+        log.error("ask failed: %s", e.kind)  # the code only: the message can hold content
+        raise HTTPException(502, str(e))
+
+    # Sizes and counts only, never content.
+    log.info(
+        "ask: %d characters in, %d out, %d rounds, %d tool calls",
+        len(text), len(result["answer"]), result["rounds"], len(result["tool_calls"]),
+    )
+    return {
+        "ok": True,
+        "title": "\u2713 Answer",
+        "message": result["answer"],
+        "tool_calls": result["tool_calls"],
+        "rounds": result["rounds"],
     }
 
 

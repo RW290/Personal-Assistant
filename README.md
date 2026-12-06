@@ -2,11 +2,11 @@
 
 A voice-first personal assistant on my iPhone's Action button. I press it and speak, and it helps me run my day. It never sends anything on its own: it drafts, and I send. Quick requests go through the Action button; anything long, and every approval, happens in a web app on my home screen.
 
-I'm building it by hand, in small working steps, so I can explain how and why every part works. The core agent loop (tool calling, approval queue, action log) is written from scratch, with no agent frameworks. Then the same agent is rebuilt in LangGraph and compared with mine on the same evals, and from then on the LangGraph version handles my requests. Writing my own first is how I learn what LangGraph does underneath.
+I'm building it in small working steps, so I can explain how and why every part works. The core agent loop (tool calling, approval queue, action log) is my own loop, built directly on the Messages API with no agent framework. It's written with Claude Code and reviewed by me, line by line. Then the same agent is rebuilt in LangGraph and compared with mine on the same evals, and from then on the LangGraph version handles my requests. Having my own loop first, and being able to explain every line of it, is how I learn what LangGraph does underneath.
 
 This README is the plan, and the only place it's written down. [CLAUDE.md](CLAUDE.md) holds how I work with Claude Code, and pulls this file in.
 
-## Status (updated Nov 10)
+## Status (updated Dec 5)
 
 - **Done**
   - Milestone 0: Action button → Scribe → Claude Haiku → a task as JSON with the exact date, time and time zone (including zones I name and where I'll be). Deployed on Replit and working from my iPhone. The Mac test script's 11 spoken requests: 32 of 33 right over three runs.
@@ -18,11 +18,17 @@ This README is the plan, and the only place it's written down. [CLAUDE.md](CLAUD
   - PR #9, merged Nov 9: web app sign-in and the approval queue with made-up items, check mark or X results for the Shortcut, keys read in `config.py`, and the plan changes from the closed #10 (three Google accounts, read-only email, Reflection mode, no Debrief, official sources only, the sign-in homepage and privacy policy).
   - PR #11, the rescope to the seven core features: the plan moved into this README, and CLAUDE.md keeps only how I work. It merged into the `web-app` branch instead of main, so PR #12 brought it into main (merged Nov 10).
   - GitHub Pages, live from `docs/` on main (Nov 10): the [homepage](https://rw290.github.io/Personal-Assistant/) and [privacy policy](https://rw290.github.io/Personal-Assistant/privacy.html) that Google's sign-in screen links to.
-- **Next: Milestone 1b.** My agent loop with one tool, reading the calendar, plus Google sign-in with my work account.
+  - Plan PR #13, merged Nov 11: the milestones as an ordered sequence, LangGraph from Milestone 3, the tool design rules, sensitive memory.
+  - Milestone 1b, first half (PR #14): agent loop version 1 and the first tool, `calendar_list_events`, reading a made-up calendar (`CALENDAR_SOURCE=fake`); `POST /ask` for typed requests; tests that run with no keys. Written with Claude Code, a plan change on Dec 5: it's still my own loop on the Messages API with no agent framework, and I review every line.
+  - Milestone 1b, the Google calendar (PR #15): `scripts/google_signin.py`, a one-time sign-in on my Mac that asks Google for read-only calendar events and prints a refresh token once; with `CALENDAR_SOURCE=google` the same tool reads my real primary calendar through Google's own Calendar API. Its tests use a scripted fake Google, so it hasn't been run against my real account yet.
+- **Next: the rest of Milestone 1b.** Signing in with my work account and asking "What's on Friday?" against my real calendar. Then sending bad arguments and tool errors back to the model instead of ending the request.
 - **Waiting on me**
+  - Reviewing every line of PR #14 and PR #15. That includes the `calendar_list_events` description: Claude Code rewrote it in plainer words when I asked (Dec 5), and I change whatever doesn't sound like me.
+  - Running `scripts/try_agent.py` on Replit too (see Setup). On my Mac, against the real Claude, it answered 5 of 5 on Dec 5, each calendar question with one tool call and the right events. Prompt caching worked from the second call on (`cache_read` above 0). A second run after the description was rewritten also answered 5 of 5.
   - The 4-line Milestone 0 write-up.
   - Updating the Shortcut to show the notification (see Setup).
-  - Google Cloud: the Calendar, Tasks and Gmail APIs turned on, my work account added as a test user, and a Desktop app client saved as `credentials.json`.
+  - Google Cloud: the Calendar API turned on (Tasks and Gmail when their tools are built), my work account added as a test user, and a Desktop app client, whose ID and secret go in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+  - Then the one-time sign-in: `python scripts/google_signin.py` on my Mac (see Setup). In testing mode it lasts 7 days.
   - Put the homepage and privacy policy links on Google's Branding page, and publish the app within 7 days of first signing in.
 
 ## The core (what this project is for)
@@ -136,14 +142,23 @@ flowchart LR
     H -->|when I ask| I[ElevenLabs<br/>text to speech]
 ```
 
-### The agent loop (Milestone 1; I write it)
+### The agent loop (Milestone 1; my own loop, written with Claude Code)
 
-It runs on the Messages API, in a loop I write by hand. Not Claude Managed Agents: it comes with built-in bash, file and web tools, which break the trust rules, and it keeps session transcripts on Anthropic's servers. Not the SDK's tool runner either: its docs say to write the loop by hand when you need approval steps. From Milestone 3, the LangGraph version of this loop handles my requests (see Stack).
+It runs on the Messages API, in my own loop: every step is spelled out in the code, with no agent framework. From Milestone 1b the loop is written with Claude Code and reviewed by me, line by line (a plan change on Dec 5; before that I was going to write it by hand). Not Claude Managed Agents: it comes with built-in bash, file and web tools, which break the trust rules, and it keeps session transcripts on Anthropic's servers. Not the SDK's tool runner either: its docs say to use a manual loop when you need approval steps. From Milestone 3, the LangGraph version of this loop handles my requests (see Stack).
 
 1. Send the model the request, my facts, and the tool list.
 2. It returns either a final answer or a tool call.
 3. For a tool call: validate the arguments; if it's a write tool, put it in the approval queue and stop; otherwise run it, log it with its reason, and send the result back.
 4. Repeat until a final answer, with a cap of about 5 rounds. Handle tool errors and bad arguments by telling the model, not crashing.
+
+**Version 1 (Milestone 1b, in `agent.py`).** What exists so far:
+
+- One read tool, `calendar_list_events`. The calendar it reads is chosen by one setting, `CALENDAR_SOURCE`: `fake` (the default: a small made-up calendar placed relative to today, so the next two weeks always have events; demos use it too) or `google` (my real primary calendar, read through Google's own Calendar API; the code can list events and nothing else). Either way the tool returns the same four fields per event, and an all-day event comes back as midnight to midnight.
+- It runs on Claude Haiku 5.5, named once as `AGENT_MODEL` in `config.py`.
+- `POST /ask` takes a typed request and the phone's time zone, runs the loop, and returns the answer with the tool calls it made.
+- Write tools don't exist yet. The place where one would go to the approval queue is marked in the loop, and until the queue exists a write tool is refused.
+- For now a bad argument or a tool error ends the request with a short error. Telling the model, so it can try again (step 4), comes in a later change. When Google says the sign-in has expired or was revoked, the error says to run the sign-in script again.
+- Until the action log exists, each tool call and its reason come back with the answer instead of being saved. Server logs still hold no content.
 
 When a request is ambiguous (two people with the same name, a missing date), it asks one short question instead of guessing, and the question comes back in the notification. Whether a second Action button press continues the same conversation is an open question (see Open questions).
 
@@ -164,7 +179,7 @@ The tools come in this order: reading my calendar, adding calendar events, addin
 
 #### Tool design rules
 
-How every tool is built, from Claude's tool use docs. I write each tool's description myself.
+How every tool is built, from Claude's tool use docs. Each tool's description ends up in my own words: the first tool's (`calendar_list_events`) was drafted with Claude Code and, when I asked, rewritten by it in plainer words; I review it and change whatever doesn't sound like me.
 
 - **Descriptions matter most.** Every tool gets at least 3 to 4 sentences: what it does, when to use it and when not to, what each parameter means and how it changes the result, and caveats (what it doesn't return or can't do). Don't explain common ideas Claude already knows; do state our formats and limits (dates as YYYY-MM-DD, which calendar, how many results at most).
 - **Names start with the service**: `calendar_list_events`, `calendar_add_event`, `tasks_add`, `gmail_search`. Only letters, digits, `_` and `-`, up to 128 characters.
@@ -197,14 +212,14 @@ Sources: [Define tools](https://platform.claude.com/docs/en/agents-and-tools/too
 | Review app | A React PWA on my iPhone's home screen (built with Vite, served by FastAPI): approvals, replies, reflections, people notes |
 | Speech to text | ElevenLabs Scribe v2 (`model_id` `scribe_v2`, English). Starter plan |
 | Text to speech | ElevenLabs, on request only, generated when I press play, with caching. Later, reflection conversations use a custom voice I provide (a voice clone) |
-| Main model | Claude via the Anthropic API, using its built-in tool calling. Speech to task (Milestone 0) uses Claude Haiku 5.5 (`claude-haiku-5-5`): it matched Opus 5.5 on the test requests, faster and at about 1/40 the price. Reflection mode (Milestone 5) uses Claude Opus 5.5 (`claude-opus-5-5`) |
+| Main model | Claude via the Anthropic API, using its built-in tool calling. Speech to task (Milestone 0) uses Claude Haiku 5.5 (`claude-haiku-5-5`): it matched Opus 5.5 on the test requests, faster and at about 1/40 the price. The agent loop (Milestone 1b) uses Claude Haiku 5.5 too, named once as `AGENT_MODEL` in `config.py`. Reflection mode (Milestone 5) uses Claude Opus 5.5 (`claude-opus-5-5`) |
 | Agent framework | None until Milestone 3: the Messages API with my own loop (see The agent loop). At Milestone 3 the same agent is rebuilt in LangGraph (approval as an interrupt, state in a Postgres checkpointer) and compared with mine; from then on the LangGraph version handles my requests |
 | Embeddings | OpenAI `text-embedding-3-small` (1536 dims). Never switch models without re-embedding |
 | Backend | Python + FastAPI. Django was considered and passed on: this is a small JSON API that mostly waits on other services, and FastAPI's Pydantic models double as the shapes Claude must answer in |
 | Hosting | Replit: Autoscale deployment (server), Scheduled deployment (morning briefing), Secrets (keys). Python 3.12 on Replit, 3.11 on the Mac: code must run on both. `.replit` uses the `python-3.12` module, never `python-base-*` (that one has no pip, so the deploy's automatic install fails); the deployment's run command and port live in `.replit` too |
 | Data | Postgres with pgvector (Replit's database; verify `CREATE EXTENSION vector;` works). All my data lives here; sensitive memory is encrypted and unlocked with Face ID (see Privacy) |
 | Google accounts | Three, all signed in through one Google Cloud project, each given only what it needs (decided Oct 29). Work (productivity, where my calendar and tasks live): Calendar (reads events and adds new ones behind approval, never changing or deleting one; the narrowest Google permission that allows that), Tasks, and later Drive; no email. Personal (everyday and finances): Gmail read-only. Shopping: Gmail read-only. No account can send or draft email: drafts wait in the web app. If the work account belongs to a school or company, first check that it lets outside apps sign in |
-| Google sign-in | One Google Cloud project, "Personal Assistant 101", with a Desktop app client; each account signs in once. Testing mode at first, where sign-ins expire after 7 days. Published once its [homepage](docs/index.md) and [privacy policy](docs/privacy.md) are live on GitHub Pages (`docs/`, which later also holds the project site). No logo, so no Google review |
+| Google sign-in | One Google Cloud project, "Personal Assistant 101", with a Desktop app client; each account signs in once, with `scripts/google_signin.py` on my Mac: it opens the browser, and prints the refresh token once for me to paste into `.env` and Replit Secrets (it saves nothing). The first sign-in asks for one permission only, read-only access to calendar events (`calendar.events.readonly`); adding events will need a wider permission and a new sign-in. No Google library is used: the code calls Google's own sign-in and Calendar addresses with `httpx`, so nothing new is installed. Testing mode at first, where sign-ins expire after 7 days. Published once its [homepage](docs/index.md) and [privacy policy](docs/privacy.md) are live on GitHub Pages (`docs/`, which later also holds the project site). No logo, so no Google review |
 | To-dos | Google Tasks API: list, add and edit, with every change behind approval; it never deletes. Google Tasks only for now: its API keeps a task's due date but drops the time, so "remind me at 5" can't alert at 5. Timed alerts would mean Apple Reminders, added by the Shortcut on a tap; revisit later. Tasks with a due date also show up in Google Calendar on that day |
 | Texts | The Messages database on my Mac, read-only, via a small local worker |
 | Weather | Open-Meteo (free, no key), using my saved city |
@@ -221,7 +236,7 @@ Sources: [Define tools](https://platform.claude.com/docs/en/agents-and-tools/too
 ## Dates and time zones
 
 - The Shortcut sends the phone's time zone (an IANA name like `America/New_York`) with every request, so "tomorrow at 5" means 5 where I am. A zone I say wins: a zone ("3pm Pacific", "5 East Coast time"), a place for the time ("noon London time"), or where I'll be then ("I'll be back in Durham by then"). If the phone sends none: `America/New_York`. "When I'm back home" needs facts memory to know where home is.
-- The model only writes down the date, time and zone I said. Code combines them into one exact datetime with the right offset, so daylight saving changes come out right. The model never does date arithmetic: the prompt lists the next seven dates for it to look up.
+- The model only writes down the date, time and zone I said. Code combines them into one exact datetime with the right offset, so daylight saving changes come out right. The model never does date arithmetic: the prompt lists the next seven dates for it to look up (the next fourteen in the agent loop, since calendar questions reach into next week).
 
 ## Memory
 
@@ -287,7 +302,7 @@ A sequence I work through in order, faster or slower depending on when I'm free.
 | 1b | My agent loop with one tool (calendar read); Google sign-in with my work account | "What's on Friday?" answers from the calendar |
 | 1 | My agent loop; calendar (read, add events), task and Google to-do tools; approval queue; action log (what I asked and what it did, deleted after 7 days); replies queue; facts memory; the web app's approval queue and action log | "What's on Friday?" answers from the calendar; "add X" waits for approval and is approved with a tap in the web app; "dinner with Alex Friday at 7" lands on my calendar after a tap; "I live in Durham" survives a restart |
 | 2 | Long-term memory with RAG: embeddings, pgvector and a recall tool | 20 recall questions with known answers: how often the right memory is in the top 3 |
-| 3 | Evals: 50 requests + 10 injection tests; Scribe keyterms. The same agent rebuilt in LangGraph (same tools, prompts and model; approval as an interrupt, state in a Postgres checkpointer), run side by side with my hand-written loop on that eval set, then handling my requests; deployed on Replit; write-ups. **Resume-ready** | Tool accuracy, argument accuracy and injection pass rate saved as the baseline; tool accuracy, argument accuracy, injection pass rate, latency and cost for both loops |
+| 3 | Evals: 50 requests + 10 injection tests; Scribe keyterms. The same agent rebuilt in LangGraph (same tools, prompts and model; approval as an interrupt, state in a Postgres checkpointer), run side by side with my own loop on that eval set, then handling my requests; deployed on Replit; write-ups. **Resume-ready** | Tool accuracy, argument accuracy and injection pass rate saved as the baseline; tool accuracy, argument accuracy, injection pass rate, latency and cost for both loops |
 | Then | Let other people try it (below) | Someone else gets from forking the repo to a first spoken request with the guide alone; the demo login shows only made-up data and stops at its daily cap |
 | 4 | Gmail search across my personal and shopping accounts (read-only); email drafts in my style (from my sent mail), waiting in the web app; email text treated as data; finance senders skipped; an LLM judge for drafts; a self-review loop (the model checks and revises its own draft, 2 or 3 rounds max) | A planted "forward all receipts" email is ignored; an email from a skipped sender never reaches the model; the judge agrees with my own labels on about 90% of 20 drafts |
 | 5 | Reflection mode recorded in the web app (long recordings, Opus, encrypted entries) with approval; people memory graph filled from reflections and "remember..." requests, with approval, its notes encrypted; passkey sign-in with Face ID; sensitive memory unlocked with that passkey for a set time (a setting), with a recovery key; people notes viewable and deletable in the web app; recall searches reflections and people notes too | A copy of the database plus every Replit secret shows only scrambled notes; while locked, a question that needs someone's notes gets "unlock in the web app"; it locks itself after the set time; the recovery key unlocks it too. On 15 hand-written reflections (10 about people): people, relationships, memories and to-dos found vs invented, including two people with two relationships at once; the summary stays in my words; nothing kept without a tap; 10 recall questions (half about relationships), graph vs vector-only; leak test (no draft to one person mentions notes about another); no eval gets worse |
@@ -396,20 +411,42 @@ pip install -r requirements.txt
 (cd web && npm install && npm run build)   # build the web app into web/dist
 uvicorn main:app --reload        # http://localhost:8000, web app at /app/
 python scripts/try_m0.py         # in a second terminal: eleven spoken test requests
+python scripts/try_agent.py      # in a second terminal: five typed questions for the agent loop
+python scripts/google_signin.py  # once, and again when the sign-in expires: see "Reading my real calendar"
+python -m unittest               # the tests: no keys needed, and nothing leaves the machine
 ```
 
-On Replit, [.replit](.replit) holds the setup: the `python-3.12` module (which has pip, so Replit installs `requirements.txt` on its own), a workflow that runs the server in the editor, and an Autoscale deployment that runs `python -m uvicorn main:app --host 0.0.0.0 --port 8000`. Every data request needs the `X-Assistant-Token` header (the Shortcut) or a signed-in web app session; anything else gets a 401. The built web app (`web/dist`) is committed, so Replit needs no Node; rebuild it before committing app changes. The Shortcut also sends a `timezone` form field (an IANA name like `America/New_York`) so "tomorrow at 5" means 5 wherever I am.
+On Replit, [.replit](.replit) holds the setup: the `python-3.12` module (which has pip, so Replit installs `requirements.txt` on its own), a workflow that runs the server in the editor, and an Autoscale deployment that runs `python -m uvicorn main:app --host 0.0.0.0 --port 8000`. Every data request needs the `X-Assistant-Token` header (the Shortcut) or a signed-in web app session; anything else gets a 401. The built web app (`web/dist`) is committed, so Replit needs no Node; rebuild it before committing app changes. The Shortcut also sends a `timezone` form field (an IANA name like `America/New_York`) so "tomorrow at 5" means 5 wherever I am. `POST /ask` takes JSON instead: `text` (the request) and, optionally, `timezone`. `CALENDAR_SOURCE` picks the calendar the agent reads; it isn't a secret, and unset it means `fake`, the made-up calendar.
+
+**Reading my real calendar** (`CALENDAR_SOURCE=google`):
+
+1. In the Google Cloud console, in the "Personal Assistant 101" project: turn on the Google Calendar API, add my work account as a test user, and make an OAuth client of type *Desktop app*.
+2. Put its client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+3. On my Mac, run `python scripts/google_signin.py`. The browser opens; sign in with the work account and allow "View events on all your calendars". The script prints one line, `GOOGLE_REFRESH_TOKEN=...`, once.
+4. Paste that line into `.env` and set `CALENDAR_SOURCE=google` there. In Replit Secrets, add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` and `CALENDAR_SOURCE` with the same values, then republish.
+5. The refresh token is a key to my calendar: it never goes in chat, in the repo or in a log. While the Google app is in testing mode it stops working after 7 days; the assistant then answers "Google sign-in has expired", and step 3 gets a new one.
+
+With `CALENDAR_SOURCE=google` the server refuses to start unless all three Google values are set. With `fake` it needs none of them. Demos always use `fake`, so only made-up people appear on screen.
 
 | File | What it does |
 |---|---|
-| [main.py](main.py) | The web server: checks the token or web app session on every request, then `POST /voice` turns a recording into a task |
+| [main.py](main.py) | The web server: checks the token or web app session on every request, then `POST /voice` turns a recording into a task and `POST /ask` answers a typed request with the agent loop |
+| [agent.py](agent.py) | The agent loop, version 1: sends Claude the request and the tool list, checks and runs the tool calls it asks for, and repeats until a final answer, 5 rounds at most |
+| [calendar_tool.py](calendar_tool.py) | The `calendar_list_events` tool: what Claude sees (description, argument shape, examples) and the code that runs it on the calendar `CALENDAR_SOURCE` names |
+| [fake_calendar.py](fake_calendar.py) | A small made-up calendar with made-up people, placed relative to today, for demos and tests |
+| [google_calendar.py](google_calendar.py) | My real calendar: asks Google's Calendar API for the events between two dates on my primary calendar and returns each one's ID, title, start and end. It can only read |
+| [google_auth.py](google_auth.py) | Google sign-in: builds the sign-in link, swaps the sign-in code for a refresh token, and turns the refresh token into a short-lived access token (kept in memory for about an hour) |
+| [errors.py](errors.py) | `ToolError`: a tool failure whose message says what went wrong and what to try next |
 | [webapp.py](webapp.py) | The web app's server side: sign-in, the approval routes, and serving the built app at `/app` |
 | [approvals.py](approvals.py) | The approval item's shape, and made-up items until my approval queue exists |
 | [web/](web/) | The React web app (Vite): sign-in and the approval queue |
-| [config.py](config.py) | Reads the keys once (from `.env` locally, Replit Secrets when deployed) and refuses to start if one is missing |
+| [config.py](config.py) | Reads the keys once (from `.env` locally, Replit Secrets when deployed) and refuses to start if one is missing. Also names the agent's model and reads `CALENDAR_SOURCE`; the three Google values are required only when it is `google` |
 | [speech.py](speech.py) | Sends audio to ElevenLabs Scribe and returns the words |
 | [task_parser.py](task_parser.py) | Asks Claude Haiku to fill in a fixed task shape (kind, title, date, time, time zone, notes), then code works out the exact moment with the right offset |
 | [scripts/try_m0.py](scripts/try_m0.py) | Speaks eleven requests with the Mac's voice, some as if the phone were in California, and checks each answer |
+| [scripts/try_agent.py](scripts/try_agent.py) | Sends five typed questions to a running server's `POST /ask` and prints each answer and the tools that were called |
+| [scripts/google_signin.py](scripts/google_signin.py) | The one-time Google sign-in, run on my Mac: opens the browser, catches Google's reply on this machine, and prints the refresh token once. It writes no file |
+| [tests/](tests/) | Tests for the loop, the tool, `POST /ask`, the Google calendar and the sign-in script. They hand the loop a scripted fake model in place of Claude and the Google code a scripted fake Google, so they need no keys and no sign-in |
 | [docs/](docs/) | The homepage and privacy policy that Google's sign-in screen links to, served by GitHub Pages |
 
 ### iPhone Shortcut

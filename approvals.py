@@ -1,9 +1,4 @@
-"""Approval queue items: the shape the web app shows, and a stand-in queue.
-
-`Approval` is the agreed shape between the approval queue (which I write in Milestone 1)
-and the web app. Until my queue exists, `DemoApprovals` serves a few made-up items so the
-app can be built and tried on the phone.
-"""
+"""Approval queue items: the shape the web app shows, and made-up items until my approval queue exists."""
 import datetime as dt
 from typing import Literal
 
@@ -14,12 +9,12 @@ Status = Literal["pending", "approved", "rejected", "done", "failed"]
 
 class Approval(BaseModel):
     id: str
-    summary: str  # what will change, written by code from the exact arguments, not by the model
-    reason: str  # why, in the model's words (every tool's input has a required `reason` field)
-    tool: str  # the write tool it wants to run
-    arguments: dict  # exactly what that tool will run with
-    tools_used: list[str]  # the read tools it used to get here
-    request: str  # what I asked
+    summary: str  # written by code from the exact arguments, not by the model
+    reason: str
+    tool: str
+    arguments: dict
+    tools_used: list[str]
+    request: str
     status: Status
     created_at: dt.datetime
     decided_at: dt.datetime | None = None
@@ -34,13 +29,12 @@ class AlreadyDecided(Exception):
 
 
 def _next(weekday: int, today: dt.date) -> dt.date:
-    """The next given weekday (Monday is 0), not counting today."""
+    # The next given weekday (Monday is 0), not counting today.
     return today + dt.timedelta(days=(weekday - today.weekday()) % 7 or 7)
 
 
 class DemoApprovals:
-    """Stand-in for my approval queue: made-up items kept in memory, reset on every restart.
-    Approving one only changes its status; nothing runs."""
+    # Made-up items kept in memory. Approving one only changes its status; nothing runs.
 
     def __init__(self) -> None:
         now = dt.datetime.now(dt.timezone.utc)

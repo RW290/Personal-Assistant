@@ -1,8 +1,4 @@
-"""The web app's server side: sign-in, the approval routes, and serving the built React app.
-
-The React app lives in web/ and is built into web/dist, which is served at /app.
-It talks to the /api routes below. main.py's middleware decides who gets in.
-"""
+"""The web app's server side: sign-in, the approval routes, and serving the built React app (web/dist) at /app."""
 import hashlib
 import hmac
 import time
@@ -12,6 +8,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from action_log import action_log
 from approvals import AlreadyDecided, Approval, DemoApprovals, NotFound, Status
 from config import ASSISTANT_TOKEN
 
@@ -30,8 +27,7 @@ def _sign(text: str) -> str:
 
 
 def new_session() -> str:
-    """A session is just its expiry time plus a signature that only this server can make,
-    so there's nothing to store and it works on every Replit instance."""
+    # A session is its expiry time plus a signature only this server can make, so there's nothing to store.
     expires = str(int(time.time()) + SESSION_SECONDS)
     return f"{expires}.{_sign(expires)}"
 
@@ -49,11 +45,8 @@ class SignIn(BaseModel):
 
 @router.post("/login")
 def login(body: SignIn, response: Response):
-    """Trade the token for a session cookie. The browser never stores the token itself."""
     if not hmac.compare_digest(body.token.strip().encode(), ASSISTANT_TOKEN.encode()):
         raise HTTPException(401, "That token isn't right.")
-    # httponly: page scripts can't read it. secure: only sent over HTTPS.
-    # samesite=strict: the browser won't send it with requests that other websites start.
     response.set_cookie(
         SESSION_COOKIE, new_session(), max_age=SESSION_SECONDS, httponly=True, secure=True, samesite="strict"
     )
@@ -68,13 +61,18 @@ def logout(response: Response):
 
 @router.get("/me")
 def me():
-    # Reaching this route at all means the middleware let us in.
+    # Reaching this route means the middleware let us in.
     return {"signed_in": True}
 
 
 @router.get("/approvals")
 def list_approvals(status: Status | None = None) -> list[Approval]:
     return approvals.list(status)
+
+
+@router.get("/actions")
+def list_actions() -> list[dict]:
+    return action_log.list()
 
 
 @router.post("/approvals/{approval_id}/approve")
@@ -97,6 +95,5 @@ def _decide(approval_id: str, approve: bool) -> Approval:
 
 
 def mount_app(app: FastAPI) -> None:
-    """Serve the built React app at /app, if it has been built."""
     if APP_DIR.is_dir():
         app.mount("/app", StaticFiles(directory=APP_DIR, html=True), name="app")

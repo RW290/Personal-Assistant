@@ -1,0 +1,84 @@
+"""One-time Google sign-in, run on my Mac: python scripts/google_signin.py. Prints a refresh token once; saves nothing."""
+import http.server
+import os
+import secrets
+import sys
+import time
+import webbrowser
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import google_auth
+
+WAIT_SECONDS = 300
+
+
+class CatchTheReply(http.server.BaseHTTPRequestHandler):
+    reply = {}
+
+    def do_GET(self):
+        query = parse_qs(urlparse(self.path).query)
+        if "code" in query or "error" in query:
+            CatchTheReply.reply = {name: values[0] for name, values in query.items()}
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(b"Done. You can close this tab and go back to the terminal.")
+
+    def log_message(self, *args):
+        pass  # the default prints the request line, which holds the sign-in code
+
+
+def main() -> None:
+    load_dotenv()
+    client_id = os.environ.get("GOOGLE_CLIENT_ID", "")
+    client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+    if not (client_id and client_secret):
+        sys.exit("Put GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env first (from the Desktop app client).")
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), CatchTheReply)
+    server.timeout = 1
+    redirect_uri = f"http://127.0.0.1:{server.server_port}"
+    state = secrets.token_urlsafe(16)
+    verifier = secrets.token_urlsafe(64)
+    url = google_auth.signin_url(client_id, redirect_uri, state, verifier)
+
+    print("Opening the browser. Sign in with the work account and allow read-only access to calendar events.")
+    print(f"If the browser doesn't open, open this link yourself:\n{url}\n")
+    webbrowser.open(url)
+
+    give_up_at = time.monotonic() + WAIT_SECONDS
+    while not CatchTheReply.reply and time.monotonic() < give_up_at:
+        server.handle_request()
+    server.server_close()
+
+    reply = CatchTheReply.reply
+    if not reply:
+        sys.exit("No sign-in arrived within 5 minutes. Run the script again.")
+    if reply.get("state") != state:
+        sys.exit("The reply didn't belong to this sign-in. Run the script again.")
+    if "error" in reply:
+        sys.exit(f"Google didn't sign you in: {reply['error']}")
+
+    try:
+        tokens = google_auth.exchange_code(client_id, client_secret, reply["code"], redirect_uri, verifier)
+    except httpx.HTTPError as error:
+        sys.exit(f"Couldn't reach Google to finish signing in: {type(error).__name__}")
+    if not tokens.get("refresh_token"):
+        sys.exit(f"Google gave no refresh token ({tokens.get('error', 'no reason given')}). Run the script again.")
+
+    print("Signed in. This is the refresh token. It is shown once and saved nowhere:\n")
+    print(f"GOOGLE_REFRESH_TOKEN={tokens['refresh_token']}\n")
+    print("Paste that line into .env, and the value into Replit Secrets under the same name.")
+    print("Then set CALENDAR_SOURCE=google in both and restart the server.")
+    print("Treat it like a password: never put it in chat or in the repo, and clear this terminal after.")
+    print("While the Google app is in testing mode it stops working after 7 days. Then run this script again.")
+
+
+if __name__ == "__main__":
+    main()

@@ -15,13 +15,11 @@ class FakeGoogle:
         events_reply=None,
         add_reply=None,
         emails: list | None = None,
-        labels: list | None = None,
         more_emails: bool = False,
         gmail_reply=None,
     ):
         self.events = events or []
         self.emails = emails or []
-        self.labels = labels or []
         self.more_emails = more_emails
         self.gmail_reply = gmail_reply
         self.add_reply = add_reply
@@ -48,8 +46,6 @@ class FakeGoogle:
 
     def gmail(self, request: httpx.Request) -> httpx.Response:
         last = request.url.path.rsplit("/", 1)[-1]
-        if last == "labels":
-            return httpx.Response(200, json={"labels": self.labels})
         if last == "messages":
             listing = {"messages": [{"id": email["id"]} for email in self.emails]} if self.emails else {}
             if self.more_emails:
@@ -85,7 +81,6 @@ def gmail_message(
     subject: str,
     plain: str = "",
     page: str = "",
-    labels: tuple = ("INBOX",),
     sent: str = "2026-03-03T15:00:00+00:00",
     to: str = "me@work.example",
 ) -> dict:
@@ -99,7 +94,7 @@ def gmail_message(
     headers = [("From", sender), ("To", to), ("Subject", subject)]
     return {
         "id": email_id,
-        "labelIds": list(labels),
+        "labelIds": ["INBOX"],
         "snippet": (plain or "A page of HTML")[:60],
         "internalDate": str(int(dt.datetime.fromisoformat(sent).timestamp() * 1000)),
         "payload": {**payload, "headers": [{"name": name, "value": value} for name, value in headers if value]},

@@ -29,10 +29,3 @@ GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
 GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "").strip()
 GOOGLE_SHOPPING_REFRESH_TOKEN = os.environ.get("GOOGLE_SHOPPING_REFRESH_TOKEN", "").strip()
 
-
-def _list(name: str) -> list[str]:
-    return [item.strip().lower() for item in os.environ.get(name, "").split(",") if item.strip()]
-
-
-GMAIL_SKIP_SENDERS = _list("GMAIL_SKIP_SENDERS")
-GMAIL_SKIP_LABELS = _list("GMAIL_SKIP_LABELS")

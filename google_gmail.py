@@ -16,8 +16,6 @@ SIGNIN_COMMANDS = {
     "shopping": "python scripts/google_signin.py --account shopping",
 }
 
-_labels = {}
-
 
 def refresh_tokens() -> dict:
     return {"work": config.GOOGLE_REFRESH_TOKEN, "shopping": config.GOOGLE_SHOPPING_REFRESH_TOKEN}
@@ -69,8 +67,9 @@ def get(account: str, path: str, params: list) -> dict:
     return response.json()
 
 
-def search(account: str, query: str, limit: int) -> tuple[list[dict], bool]:
-    listing = get(account, "/messages", [("q", query), ("maxResults", str(limit))])
+def search(account: str, query: str, limit: int, since: dt.datetime) -> tuple[list[dict], bool]:
+    newer = f"({query}) after:{int(since.timestamp())}"
+    listing = get(account, "/messages", [("q", newer), ("maxResults", str(limit))])
     params = [("format", "metadata")] + [("metadataHeaders", name) for name in ("From", "To", "Subject")]
     found = [
         to_email(account, get(account, f"/messages/{item['id']}", params))
@@ -97,16 +96,7 @@ def to_email(account: str, message: dict) -> dict:
         "subject": headers.get("subject") or "(no subject)",
         "date": sent,
         "snippet": html.unescape(message.get("snippet", "")),
-        "labels": label_names(account, message.get("labelIds", [])),
     }
-
-
-def label_names(account: str, label_ids: list[str]) -> list[str]:
-    known = _labels.get(account, {})
-    if any(label_id not in known for label_id in label_ids):
-        known = {label["id"]: label["name"] for label in get(account, "/labels", []).get("labels", [])}
-        _labels[account] = known
-    return [known.get(label_id, label_id) for label_id in label_ids]
 
 
 def body_text(payload: dict) -> str:

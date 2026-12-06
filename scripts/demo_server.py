@@ -9,7 +9,6 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
 import calendar_tool
 import calendar_write_tool
-import config
 import fake_calendar
 import fake_gmail
 import gmail_tool
@@ -28,8 +27,6 @@ def use_the_made_up_calendar() -> None:
 def use_the_made_up_inbox() -> None:
     gmail_tool.GMAIL = fake_gmail
     gmail_tool.GMAIL_SEARCH["service"] = GMAIL_SERVICE
-    config.GMAIL_SKIP_SENDERS = ["firstharborbank.example"]
-    config.GMAIL_SKIP_LABELS = ["finance"]
 
 
 if __name__ == "__main__":

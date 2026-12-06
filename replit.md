@@ -10,6 +10,8 @@ This is the existing Python 3.12 / FastAPI backend for an iPhone Shortcut, plus 
 
 Optional, and not a secret: `CALENDAR_SOURCE` picks the calendar the agent reads. Unset, it is `fake`, a small made-up calendar; `google` is the owner's real calendar and needs the three `GOOGLE_` values.
 
+Optional: `DATABASE_URL`, which Replit's Database tool sets on its own. With it, the approval queue and the action log are kept in Postgres, in two tables (`approvals`, `actions`) that the server creates when it starts; without it they are kept in memory. The workspace's `DATABASE_URL` is the development database. The production database holds the owner's real data: never read, query, change or copy it. Never set `TEST_DATABASE_URL` to either one: the tests that use it delete those tables.
+
 Use Replit Secrets or a supported integration to supply credentials. Never put their values in code, logs, or documentation. The server intentionally refuses to start if any required value is missing.
 
 ## Run

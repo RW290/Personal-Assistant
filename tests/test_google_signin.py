@@ -26,12 +26,12 @@ def load_script():
 
 
 class TheSignInLink(unittest.TestCase):
-    def test_it_asks_for_read_only_calendar_events_and_nothing_else(self):
+    def test_it_asks_for_events_on_my_own_calendars_and_nothing_else(self):
         link = urlparse(google_auth.signin_url("made-up-client-id", "http://127.0.0.1:8123", "a-state", "a-verifier"))
         asked = {name: values[0] for name, values in parse_qs(link.query).items()}
 
         self.assertEqual(link.netloc, "accounts.google.com")
-        self.assertEqual(asked["scope"], "https://www.googleapis.com/auth/calendar.events.readonly")
+        self.assertEqual(asked["scope"], "https://www.googleapis.com/auth/calendar.events.owned")
         self.assertEqual(asked["access_type"], "offline")
         self.assertEqual(asked["response_type"], "code")
         self.assertEqual(asked["redirect_uri"], "http://127.0.0.1:8123")

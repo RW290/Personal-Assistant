@@ -100,11 +100,13 @@ class ReadingEvents(GoogleCase):
         self.assertEqual(asked["orderBy"], "startTime")
         self.assertEqual(asked["fields"], "items(id,summary,start,end)")
 
-    def test_it_only_ever_reads(self):
+    def test_listing_only_ever_reads(self):
         google = self.use_google(events=[DINNER])
         google_calendar.list_events(FRIDAY, FRIDAY, NEW_YORK, TODAY)
         self.assertEqual([request.method for request in google.calendar_requests()], ["GET"])
-        self.assertEqual(google_auth.SCOPES, ["https://www.googleapis.com/auth/calendar.events.readonly"])
+
+    def test_the_sign_in_asks_only_for_events_on_calendars_i_own(self):
+        self.assertEqual(google_auth.SCOPES, ["https://www.googleapis.com/auth/calendar.events.owned"])
 
     def test_the_access_token_is_fetched_once_and_reused(self):
         google = self.use_google(events=[DINNER])
@@ -166,6 +168,57 @@ class WhenGoogleSaysNo(GoogleCase):
         with self.assertRaises(ToolError) as caught:
             google_calendar.list_events(FRIDAY, FRIDAY, NEW_YORK, TODAY)
         self.assertIn("Couldn't reach Google", str(caught.exception))
+
+
+class AddingAnEvent(GoogleCase):
+    START = dt.datetime(2026, 3, 6, 19, 0, tzinfo=NEW_YORK)
+    END = dt.datetime(2026, 3, 6, 21, 0, tzinfo=NEW_YORK)
+
+    def add(self) -> dict:
+        return google_calendar.add_event("Dinner with Alex Moreau", self.START, self.END, "America/New_York")
+
+    def test_it_sends_google_the_title_the_times_and_the_zone_once(self):
+        google = self.use_google()
+
+        event = self.add()
+
+        (request,) = google.calendar_requests()
+        self.assertEqual(request.method, "POST")
+        self.assertEqual(str(request.url).split("?")[0], google_calendar.EVENTS_URL)
+        self.assertEqual(
+            json.loads(request.content),
+            {
+                "summary": "Dinner with Alex Moreau",
+                "start": {"dateTime": "2026-03-06T19:00:00-05:00", "timeZone": "America/New_York"},
+                "end": {"dateTime": "2026-03-06T21:00:00-05:00", "timeZone": "America/New_York"},
+            },
+        )
+        self.assertEqual(event["id"], "made-up-new-id")
+
+    def test_a_sign_in_that_may_only_read_says_to_sign_in_again(self):
+        self.use_google(add_reply=httpx.Response(403, json={"error": {"message": "a private detail from Google"}}))
+
+        with self.assertRaises(ToolError) as caught:
+            self.add()
+
+        self.assertIn("scripts/google_signin.py", str(caught.exception))
+        self.assertNotIn("private detail", str(caught.exception))
+
+    def test_an_expired_sign_in_adds_nothing(self):
+        google = self.use_google(token_reply=EXPIRED)
+
+        with self.assertRaises(ToolError):
+            self.add()
+
+        self.assertEqual(google.calendar_requests(), [])
+
+    def test_another_google_error_says_the_event_was_not_added(self):
+        self.use_google(add_reply=httpx.Response(500, json={}))
+
+        with self.assertRaises(ToolError) as caught:
+            self.add()
+
+        self.assertIn("was not added", str(caught.exception))
 
 
 class ThroughTheToolAndTheLoop(GoogleCase):

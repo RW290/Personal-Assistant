@@ -11,11 +11,15 @@ from errors import ToolError
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
-SCOPES = ["https://www.googleapis.com/auth/calendar.events.readonly"]
+SCOPES = ["https://www.googleapis.com/auth/calendar.events.owned"]
 
 SIGN_IN_AGAIN = (
-    "Google sign-in has expired or was revoked, so the calendar can't be read. Calling the tool again "
+    "Google sign-in has expired or was revoked, so the calendar can't be reached. Calling the tool again "
     "won't help: the user has to run scripts/google_signin.py again and save the new refresh token."
+)
+NOT_ALLOWED_TO_WRITE = (
+    "Google refused: this sign-in may read the calendar but not change it. Run scripts/google_signin.py "
+    "again, allow the new permission, and save the new refresh token."
 )
 
 http = httpx.Client(timeout=10)

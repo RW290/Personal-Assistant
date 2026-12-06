@@ -1,4 +1,4 @@
-"""My real calendar: lists events from my primary Google Calendar. Read-only: nothing here can write."""
+"""My real calendar: lists the events on my primary Google Calendar, and adds one after I approve it."""
 import datetime as dt
 from zoneinfo import ZoneInfo
 
@@ -52,6 +52,34 @@ def list_events(start_date: dt.date, end_date: dt.date, local_tz: ZoneInfo, toda
         }
         for item in response.json().get("items", [])
     ]
+
+
+def add_event(title: str, start: dt.datetime, end: dt.datetime, time_zone: str) -> dict:
+    token = google_auth.access_token(
+        config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET, config.GOOGLE_REFRESH_TOKEN
+    )
+    try:
+        response = google_auth.http.post(
+            EVENTS_URL,
+            headers={"Authorization": f"Bearer {token}"},
+            params={"fields": "id"},
+            json={
+                "summary": title,
+                "start": {"dateTime": start.isoformat(), "timeZone": time_zone},
+                "end": {"dateTime": end.isoformat(), "timeZone": time_zone},
+            },
+        )
+    except httpx.HTTPError as error:
+        raise ToolError("Couldn't reach Google Calendar, so the event may not have been added.") from error
+
+    if response.status_code == 401:
+        google_auth.forget_access_token()
+        raise ToolError(google_auth.SIGN_IN_AGAIN)
+    if response.status_code == 403:
+        raise ToolError(google_auth.NOT_ALLOWED_TO_WRITE)
+    if response.status_code != 200:
+        raise ToolError(f"Google Calendar returned an error ({response.status_code}), so the event was not added.")
+    return {"id": response.json()["id"], "title": title, "start": start.isoformat(), "end": end.isoformat()}
 
 
 def to_local(when: dict, local_tz: ZoneInfo) -> str:

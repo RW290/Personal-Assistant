@@ -21,9 +21,10 @@ This README is the plan, and the only place it's written down. [CLAUDE.md](CLAUD
   - Plan PR #13, merged Nov 11: the milestones as an ordered sequence, LangGraph from Milestone 3, the tool design rules, sensitive memory.
   - Milestone 1b, first half (PR #14): agent loop version 1 and the first tool, `calendar_list_events`, reading a made-up calendar (`CALENDAR_SOURCE=fake`); `POST /ask` for typed requests; tests that run with no keys. Written with Claude Code, a plan change on Dec 5: it's still my own loop on the Messages API with no agent framework, and I review every line.
   - Milestone 1b, the Google calendar (PR #15): `scripts/google_signin.py`, a one-time sign-in on my Mac that asks Google for read-only calendar events and prints a refresh token once; with `CALENDAR_SOURCE=google` the same tool reads my real primary calendar through Google's own Calendar API. Its tests use a scripted fake Google, so it hasn't been run against my real account yet.
-- **Next: the rest of Milestone 1b.** Signing in with my work account and asking "What's on Friday?" against my real calendar. Then sending bad arguments and tool errors back to the model instead of ending the request.
+  - Milestone 1b, the last part (PR #16): a failed tool call (bad arguments, a tool that doesn't exist, a tool error) goes back to Claude as an error it can act on, inside the same 5 rounds, instead of ending the request; an action log of every tool call, kept in memory for now, at `GET /api/actions`; and `VOICE_MODE=agent`, which sends what I say to the Action button through the loop.
+- **Next: run it for real, then the rest of Milestone 1.** Merge #14, #15 and #16 in that order, pull into Replit, sign in to Google once, and ask "What's on Friday?" against my real calendar. Then the rest of Milestone 1, starting with the approval queue and the first write tool.
 - **Waiting on me**
-  - Reviewing every line of PR #14 and PR #15. That includes the `calendar_list_events` description: Claude Code rewrote it in plainer words when I asked (Dec 5), and I change whatever doesn't sound like me.
+  - Reviewing every line of PR #14, #15 and #16. That includes the `calendar_list_events` description: Claude Code rewrote it in plainer words when I asked (Dec 5), and I change whatever doesn't sound like me.
   - Running `scripts/try_agent.py` on Replit too (see Setup). On my Mac, against the real Claude, it answered 5 of 5 on Dec 5, each calendar question with one tool call and the right events. Prompt caching worked from the second call on (`cache_read` above 0). A second run after the description was rewritten also answered 5 of 5.
   - The 4-line Milestone 0 write-up.
   - Updating the Shortcut to show the notification (see Setup).
@@ -104,7 +105,7 @@ Sharing personal things is the point of this assistant, so every place my data p
 - **The GitHub repo is public, so it holds code only.** No real data, transcripts, recordings or personal details in code, tests or docs; tests and demos use made-up people. `.gitignore` blocks data and audio files. Replit Agent commits on its own, so it must never see data files in the workspace.
 - **The Replit App is private.** My data lives only in the database, never in files on Replit (Autoscale deployments don't keep files anyway).
 - **Server logs hold no content.** Replit's console logs get only sizes, kinds and timings, never transcripts, task text or memory, because I can't properly view or delete them there.
-- **The action log is where I see what it did.** It records each request (what I asked, the transcript) and each tool call with its reason, in the database, shown in the web app, and deletes entries after 7 days. Reflection and Talk it through content isn't copied into it, since it would sit there unencrypted; the log only notes that an entry was made.
+- **The action log is where I see what it did.** It records each request (what I asked, the transcript) and each tool call with its reason, in the database, shown in the web app, and deletes entries after 7 days. Until Postgres is set up it's kept in the server's memory instead (tool calls only), so it's also gone whenever the server restarts. Reflection and Talk it through content isn't copied into it, since it would sit there unencrypted; the log only notes that an entry was made.
 - **No telemetry**: no analytics or tracing services. Nothing about how I use it leaves the server except the API calls a request needs.
 - **The server's URL is public, but every request needs the token.** If the token ever leaks, change it in Replit Secrets and the Shortcut.
 - **Finance email stays away from the model.** My personal account gets bank and card emails. The email tool skips a list of senders and labels I choose (banks, for example) in code, before anything reaches the model. The list is decided at Milestone 4.
@@ -157,8 +158,9 @@ It runs on the Messages API, in my own loop: every step is spelled out in the co
 - It runs on Claude Haiku 5.5, named once as `AGENT_MODEL` in `config.py`.
 - `POST /ask` takes a typed request and the phone's time zone, runs the loop, and returns the answer with the tool calls it made.
 - Write tools don't exist yet. The place where one would go to the approval queue is marked in the loop, and until the queue exists a write tool is refused.
-- For now a bad argument or a tool error ends the request with a short error. Telling the model, so it can try again (step 4), comes in a later change. When Google says the sign-in has expired or was revoked, the error says to run the sign-in script again.
-- Until the action log exists, each tool call and its reason come back with the answer instead of being saved. Server logs still hold no content.
+- A failed tool call doesn't end the request (step 4). Bad arguments, a tool that doesn't exist and a tool error each go back to Claude as a `tool_result` with `is_error` set to true and a message that says what went wrong and what to try next. Claude fixes the call or tells me what happened, inside the same 5 rounds; I never see a stack trace. When Google says the sign-in has expired or was revoked, the message tells Claude that calling again won't help and that I have to run the sign-in script again.
+- The action log (`action_log.py`) records every tool call: the time, the tool, the arguments, the reason Claude gave, whether it worked, how long it took, and the request it belonged to. For now it lives in the server's memory, behind a small class with `add` and `list`, so Postgres can replace it later without touching the loop. It drops entries older than 7 days, and `GET /api/actions` returns it to a signed-in session (no web app screen yet). A request that calls no tool isn't recorded yet. Server logs still hold no content: they get a short code like `bad_arguments`, never the arguments.
+- `VOICE_MODE` chooses what `POST /voice` does with the words Scribe heard: `task` (the default, and what Milestone 0 does: a task as JSON) or `agent` (the words go through the loop, and the answer comes back in the same `title` and `message` the Shortcut already shows). In `agent` mode the Action button can only answer calendar questions for now, since no write tool exists.
 
 When a request is ambiguous (two people with the same name, a missing date), it asks one short question instead of guessing, and the question comes back in the notification. Whether a second Action button press continues the same conversation is an open question (see Open questions).
 
@@ -428,25 +430,28 @@ On Replit, [.replit](.replit) holds the setup: the `python-3.12` module (which h
 
 With `CALENDAR_SOURCE=google` the server refuses to start unless all three Google values are set. With `fake` it needs none of them. Demos always use `fake`, so only made-up people appear on screen.
 
+`VOICE_MODE` is the other setting that isn't a secret. Unset, or `task`, the Action button turns what I say into a task, as in Milestone 0. Set to `agent`, what I say goes through the agent loop and the notification shows its answer. `GET /api/actions`, with the token or a signed-in session, returns the action log: every tool call from the last 7 days, newest first.
+
 | File | What it does |
 |---|---|
-| [main.py](main.py) | The web server: checks the token or web app session on every request, then `POST /voice` turns a recording into a task and `POST /ask` answers a typed request with the agent loop |
-| [agent.py](agent.py) | The agent loop, version 1: sends Claude the request and the tool list, checks and runs the tool calls it asks for, and repeats until a final answer, 5 rounds at most |
+| [main.py](main.py) | The web server: checks the token or web app session on every request, then `POST /voice` turns a recording into a task (or, with `VOICE_MODE=agent`, into an answer from the agent loop) and `POST /ask` answers a typed request with the agent loop |
+| [agent.py](agent.py) | The agent loop, version 1: sends Claude the request and the tool list, checks and runs the tool calls it asks for, sends a failed call back as an error Claude can act on, records each call in the action log, and repeats until a final answer, 5 rounds at most |
+| [action_log.py](action_log.py) | The action log: every tool call with its reason, whether it worked and how long it took. In memory for now, dropping entries older than 7 days |
 | [calendar_tool.py](calendar_tool.py) | The `calendar_list_events` tool: what Claude sees (description, argument shape, examples) and the code that runs it on the calendar `CALENDAR_SOURCE` names |
 | [fake_calendar.py](fake_calendar.py) | A small made-up calendar with made-up people, placed relative to today, for demos and tests |
 | [google_calendar.py](google_calendar.py) | My real calendar: asks Google's Calendar API for the events between two dates on my primary calendar and returns each one's ID, title, start and end. It can only read |
 | [google_auth.py](google_auth.py) | Google sign-in: builds the sign-in link, swaps the sign-in code for a refresh token, and turns the refresh token into a short-lived access token (kept in memory for about an hour) |
 | [errors.py](errors.py) | `ToolError`: a tool failure whose message says what went wrong and what to try next |
-| [webapp.py](webapp.py) | The web app's server side: sign-in, the approval routes, and serving the built app at `/app` |
+| [webapp.py](webapp.py) | The web app's server side: sign-in, the approval routes, `GET /api/actions` (the action log), and serving the built app at `/app` |
 | [approvals.py](approvals.py) | The approval item's shape, and made-up items until my approval queue exists |
 | [web/](web/) | The React web app (Vite): sign-in and the approval queue |
 | [config.py](config.py) | Reads the keys once (from `.env` locally, Replit Secrets when deployed) and refuses to start if one is missing. Also names the agent's model and reads `CALENDAR_SOURCE`; the three Google values are required only when it is `google` |
 | [speech.py](speech.py) | Sends audio to ElevenLabs Scribe and returns the words |
 | [task_parser.py](task_parser.py) | Asks Claude Haiku to fill in a fixed task shape (kind, title, date, time, time zone, notes), then code works out the exact moment with the right offset |
 | [scripts/try_m0.py](scripts/try_m0.py) | Speaks eleven requests with the Mac's voice, some as if the phone were in California, and checks each answer |
-| [scripts/try_agent.py](scripts/try_agent.py) | Sends five typed questions to a running server's `POST /ask` and prints each answer and the tools that were called |
+| [scripts/try_agent.py](scripts/try_agent.py) | Sends five typed questions to a running server's `POST /ask` and prints each answer and the tools that were called, then how many tool calls the action log holds |
 | [scripts/google_signin.py](scripts/google_signin.py) | The one-time Google sign-in, run on my Mac: opens the browser, catches Google's reply on this machine, and prints the refresh token once. It writes no file |
-| [tests/](tests/) | Tests for the loop, the tool, `POST /ask`, the Google calendar and the sign-in script. They hand the loop a scripted fake model in place of Claude and the Google code a scripted fake Google, so they need no keys and no sign-in |
+| [tests/](tests/) | Tests for the loop, the tool, `POST /ask`, `POST /voice`, the action log, the Google calendar and the sign-in script. They hand the loop a scripted fake model in place of Claude and the Google code a scripted fake Google, so they need no keys and no sign-in |
 | [docs/](docs/) | The homepage and privacy policy that Google's sign-in screen links to, served by GitHub Pages |
 
 ### iPhone Shortcut

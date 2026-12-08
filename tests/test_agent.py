@@ -141,6 +141,47 @@ class AFollowUp(unittest.TestCase):
         self.assertEqual([item.status for item in queue.list()], ["pending"])
         self.assertEqual(queue.list()[0].request, "At 7")
 
+    def ask_to_add_dinner(self, queue: ApprovalQueue) -> dict:
+        self.addCleanup(fake_calendar.ADDED.clear)
+        model = FakeModel([tool_call("calendar_add_event", DINNER_CALL)])
+        result = self.follow_up("Add dinner with Alex on Friday at 7", model, [], queue)
+        return {"asked": "Add dinner with Alex on Friday at 7", "answer": result["answer"], "waiting": result["waiting"]}
+
+    def answer_sent_for(self, turn: dict, queue: ApprovalQueue) -> str:
+        model = FakeModel([answer("Sure.")])
+        self.follow_up("Make it 8", model, [turn], queue)
+        return model.requests[0]["messages"][1]["content"]
+
+    def test_after_i_approve_an_event_a_follow_up_knows_it_was_added(self):
+        queue = ApprovalQueue()
+        turn = self.ask_to_add_dinner(queue)
+        item = queue.decide(turn["waiting"][0], approve=True)
+        queue.finish(item.id, *agent.run_approved(item, ActionLog()))
+
+        sent = self.answer_sent_for(turn, queue)
+
+        self.assertTrue(sent.startswith(turn["answer"]))
+        self.assertIn(f"What happened since: {DINNER_SUMMARY}: approved and done.", sent)
+        self.assertNotIn("waiting for their tap", sent.removeprefix(turn["answer"]))
+
+    def test_after_i_reject_an_event_a_follow_up_knows_nothing_changed(self):
+        queue = ApprovalQueue()
+        turn = self.ask_to_add_dinner(queue)
+        queue.decide(turn["waiting"][0], approve=False)
+
+        self.assertIn(f"{DINNER_SUMMARY}: rejected, so nothing was changed.", self.answer_sent_for(turn, queue))
+
+    def test_an_event_not_yet_approved_is_still_shown_as_waiting(self):
+        queue = ApprovalQueue()
+        turn = self.ask_to_add_dinner(queue)
+
+        self.assertIn(f"{DINNER_SUMMARY}: still waiting for their tap.", self.answer_sent_for(turn, queue))
+
+    def test_a_turn_whose_approval_is_gone_is_sent_as_it_was(self):
+        turn = {"asked": "Add dinner", "answer": "Waiting for your tap in the app.", "waiting": ["gone"]}
+
+        self.assertEqual(self.answer_sent_for(turn, ApprovalQueue()), "Waiting for your tap in the app.")
+
 
 class CallsTheToolOnce(unittest.TestCase):
     def test_the_tool_runs_and_its_result_goes_back_to_the_model(self):

@@ -342,7 +342,8 @@ h2 {
   --kind-soft: var(--memory-soft);
 }
 
-.approval.draft {
+.approval.draft,
+.approval.text {
   --kind: var(--pending);
   --kind-soft: var(--pending-soft);
 }

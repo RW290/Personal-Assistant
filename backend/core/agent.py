@@ -14,8 +14,8 @@ from backend.core.config import AGENT_MODEL, ANTHROPIC_API_KEY
 from backend.core.errors import ToolError
 from backend.core.recall import relevant
 from backend.tools import (
-    calendar_change_tool, calendar_tool, calendar_write_tool, gmail_draft_tool, gmail_tool, memory_tool, tasks_tool,
-    weather_tool,
+    calendar_change_tool, calendar_tool, calendar_write_tool, gmail_draft_tool, gmail_tool, memory_tool,
+    messages_draft_tool, tasks_tool, weather_tool,
 )
 
 MAX_ROUNDS = 5
@@ -36,6 +36,7 @@ TOOLS = [
     calendar_change_tool.CALENDAR_CHANGE_EVENT,
     gmail_tool.GMAIL_SEARCH,
     gmail_draft_tool.GMAIL_DRAFT,
+    messages_draft_tool.MESSAGES_DRAFT,
     memory_tool.MEMORY_UPDATE,
     weather_tool.WEATHER_FORECAST,
     tasks_tool.TASKS_LIST,
@@ -65,7 +66,8 @@ lists with the tasks_list tool, and propose adding a to-do, changing one or chec
 with the tasks_update tool; that waits for their tap too, so never say a to-do was added, \
 changed or done. When they ask you to write or reply to an email, \
 you can propose a draft with the gmail_draft tool, written the way they write: they send it \
-themselves from their mail app, so never say an email was sent. You cannot change or delete \
+themselves from their mail app, so never say an email was sent. When they ask you to text \
+someone, you can propose a text with the messages_draft tool; they send it from Messages. You cannot change or delete \
 anything else, and you never send anything. If they ask for that, say in one sentence that \
 you can't do it.
 

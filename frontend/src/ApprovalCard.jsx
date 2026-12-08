@@ -17,11 +17,25 @@ const KIND_WORDS = {
   remember: "Remember",
   forget: "Forget",
   draft: "Draft",
+  text: "Text",
 };
 
 function mailLink(draft) {
   const fields = `subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`;
   return `mailto:${draft.to.map(encodeURIComponent).join(",")}?${fields}`;
+}
+
+function textLink(draft) {
+  return `sms:${draft.to_phone || ""}&body=${encodeURIComponent(draft.text)}`;
+}
+
+function TextPreview({ draft }) {
+  return (
+    <div className="draft">
+      <p className="draft-line"><span>To</span> {draft.to_name}{draft.to_phone ? ` (${draft.to_phone})` : ", you pick the contact"}</p>
+      <pre className="draft-body">{draft.text}</pre>
+    </div>
+  );
 }
 
 function DraftPreview({ draft }) {
@@ -43,10 +57,12 @@ export default function ApprovalCard({ item, onDecide }) {
     setBusyAction(null);
   }
 
-  const isDraft = item.kind === "draft";
+  const isText = item.kind === "text";
+  const isDraft = item.kind === "draft" || isText;
+  const app = isText ? "Messages" : "Mail";
 
   function openDraft() {
-    window.location.href = mailLink(item.arguments);
+    window.location.href = isText ? textLink(item.arguments) : mailLink(item.arguments);
     if (item.status === "pending") decide(true);
   }
 
@@ -62,8 +78,8 @@ export default function ApprovalCard({ item, onDecide }) {
 
       <div className="proposal-box">
         <h3 className="section-label">Proposed</h3>
-        <p className="proposal">{isDraft ? "An email for you to send" : item.summary}</p>
-        {isDraft && <DraftPreview draft={item.arguments} />}
+        <p className="proposal">{isText ? "A text for you to send" : isDraft ? "An email for you to send" : item.summary}</p>
+        {isText ? <TextPreview draft={item.arguments} /> : isDraft && <DraftPreview draft={item.arguments} />}
       </div>
 
       <h3 className="section-label">You asked</h3>
@@ -80,7 +96,7 @@ export default function ApprovalCard({ item, onDecide }) {
 
       {isDraft && item.status === "done" && (
         <div className="actions">
-          <button className="secondary" onClick={openDraft}>Open in Mail again</button>
+          <button className="secondary" onClick={openDraft}>Open in {app} again</button>
         </div>
       )}
 
@@ -95,7 +111,7 @@ export default function ApprovalCard({ item, onDecide }) {
           <button className="primary" disabled={busyAction !== null} onClick={isDraft ? openDraft : () => decide(true)}>
             <span className="btn-content">
               {busyAction === "approve" && <Spinner size={15} />}
-              <span>{busyAction === "approve" ? (isDraft ? "Opening…" : "Approving…") : isDraft ? "Open in Mail" : "Approve"}</span>
+              <span>{busyAction === "approve" ? (isDraft ? "Opening…" : "Approving…") : isDraft ? `Open in ${app}` : "Approve"}</span>
             </span>
           </button>
         </div>

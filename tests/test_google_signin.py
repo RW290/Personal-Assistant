@@ -26,8 +26,12 @@ def load_script():
 
 
 class TheSignInLink(unittest.TestCase):
-    def test_it_asks_for_events_on_my_own_calendars_and_nothing_else(self):
-        link = urlparse(google_auth.signin_url("made-up-client-id", "http://127.0.0.1:8123", "a-state", "a-verifier"))
+    def test_it_asks_for_exactly_the_permissions_it_is_given(self):
+        link = urlparse(
+            google_auth.signin_url(
+                "made-up-client-id", "http://127.0.0.1:8123", "a-state", "a-verifier", [google_auth.CALENDAR]
+            )
+        )
         asked = {name: values[0] for name, values in parse_qs(link.query).items()}
 
         self.assertEqual(link.netloc, "accounts.google.com")
@@ -40,8 +44,31 @@ class TheSignInLink(unittest.TestCase):
         self.assertNotIn("a-verifier", link.query)
 
 
+class TheAccounts(unittest.TestCase):
+    def test_work_gets_its_calendar_and_read_only_gmail(self):
+        self.assertEqual(
+            google_auth.ACCOUNTS["work"]["scopes"],
+            [
+                "https://www.googleapis.com/auth/calendar.events.owned",
+                "https://www.googleapis.com/auth/gmail.readonly",
+            ],
+        )
+
+    def test_shopping_gets_read_only_gmail_and_nothing_else(self):
+        self.assertEqual(google_auth.ACCOUNTS["shopping"]["scopes"], ["https://www.googleapis.com/auth/gmail.readonly"])
+
+    def test_no_account_can_send_change_or_delete_email(self):
+        for account in google_auth.ACCOUNTS.values():
+            for scope in account["scopes"]:
+                if "gmail" in scope:
+                    self.assertTrue(scope.endswith("gmail.readonly"), scope)
+
+    def test_my_personal_account_is_never_signed_in(self):
+        self.assertEqual(sorted(google_auth.ACCOUNTS), ["shopping", "work"])
+
+
 class TheScript(unittest.TestCase):
-    def run_script(self, google: FakeGoogle, browser) -> str:
+    def run_script(self, google: FakeGoogle, browser, args: list[str] | None = None) -> str:
         script = load_script()
         script.CatchTheReply.reply = {}
         printed = io.StringIO()
@@ -52,11 +79,15 @@ class TheScript(unittest.TestCase):
             mock.patch.object(script.webbrowser, "open", browser),
             contextlib.redirect_stdout(printed),
         ):
-            script.main()
+            script.main(args or [])
         return printed.getvalue()
+
+    def setUp(self):
+        self.opened = []
 
     def browser_that_signs_in(self, **extra):
         def open_link(link: str) -> bool:
+            self.opened.append(link)
             asked = {name: values[0] for name, values in parse_qs(urlparse(link).query).items()}
             reply = {"code": "made-up-code", "state": asked["state"], **extra}
 
@@ -105,11 +136,65 @@ class TheScript(unittest.TestCase):
             self.run_script(google, self.browser_that_signs_in())
         self.assertIn("invalid_grant", str(stopped.exception))
 
+    def test_the_shopping_account_asks_only_for_gmail_and_prints_its_own_name(self):
+        google = FakeGoogle(
+            token_reply=httpx.Response(
+                200,
+                json={
+                    "access_token": "made-up-access",
+                    "refresh_token": "made-up-shopping-refresh",
+                    "scope": "https://www.googleapis.com/auth/gmail.readonly",
+                },
+            )
+        )
+
+        printed = self.run_script(google, self.browser_that_signs_in(), ["--account", "shopping"])
+
+        self.assertIn("GOOGLE_SHOPPING_REFRESH_TOKEN=made-up-shopping-refresh", printed)
+        self.assertNotIn("GOOGLE_REFRESH_TOKEN=", printed)
+        (link,) = self.opened
+        asked = {name: values[0] for name, values in parse_qs(urlparse(link).query).items()}
+        self.assertEqual(asked["scope"], "https://www.googleapis.com/auth/gmail.readonly")
+
+    def test_the_work_account_asks_for_calendar_and_gmail(self):
+        google = FakeGoogle(
+            token_reply=httpx.Response(200, json={"access_token": "made-up-access", "refresh_token": "made-up-refresh"})
+        )
+        self.run_script(google, self.browser_that_signs_in())
+        (link,) = self.opened
+        asked = {name: values[0] for name, values in parse_qs(urlparse(link).query).items()}
+        self.assertEqual(
+            asked["scope"].split(),
+            ["https://www.googleapis.com/auth/calendar.events.owned", "https://www.googleapis.com/auth/gmail.readonly"],
+        )
+
+    def test_a_box_left_unticked_is_an_error_and_no_token_is_printed(self):
+        google = FakeGoogle(
+            token_reply=httpx.Response(
+                200,
+                json={
+                    "access_token": "made-up-access",
+                    "refresh_token": "made-up-refresh",
+                    "scope": "https://www.googleapis.com/auth/calendar.events.owned",
+                },
+            )
+        )
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed), self.assertRaises(SystemExit) as stopped:
+            self.run_script(google, self.browser_that_signs_in())
+        self.assertIn("gmail.readonly", str(stopped.exception))
+        self.assertNotIn("made-up-refresh", printed.getvalue() + str(stopped.exception))
+
+    def test_an_unknown_account_is_refused(self):
+        script = load_script()
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            script.main(["--account", "personal"])
+
     def test_it_stops_without_the_client_id_and_secret(self):
         script = load_script()
         with mock.patch.dict(os.environ, {"GOOGLE_CLIENT_ID": "", "GOOGLE_CLIENT_SECRET": ""}):
             with mock.patch.object(script, "load_dotenv"), self.assertRaises(SystemExit):
-                script.main()
+                script.main([])
 
 
 if __name__ == "__main__":

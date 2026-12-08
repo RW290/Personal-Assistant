@@ -1,4 +1,4 @@
-"""Picks the memories that go to Claude with a request: all of them while there are few, else the closest in meaning."""
+"""Picks the memories that go to Claude with a request: all of them while there are few, else the pinned ones and the closest in meaning."""
 import logging
 import math
 
@@ -27,7 +27,12 @@ def relevant(asked: str) -> tuple[list[dict], int]:
     if len(remembered) <= MATCHES or not EMBEDDINGS.available():
         return remembered, len(remembered)
 
-    missing = [item for item in remembered if not item["embedding"]]
+    # Pinned memories are always sent; the search picks the closest of the rest.
+    pinned = [item for item in remembered if item.get("pinned")]
+    rest = [item for item in remembered if not item.get("pinned")]
+    if len(rest) <= MATCHES:
+        return remembered, len(remembered)
+    missing = [item for item in rest if not item["embedding"]]
     try:
         vectors = EMBEDDINGS.embed([asked] + [item["text"] for item in missing])
     except EmbeddingError as error:
@@ -37,6 +42,6 @@ def relevant(asked: str) -> tuple[list[dict], int]:
         item["embedding"] = vector
         memory.set_embedding(item["id"], vector)
 
-    matches = closest(vectors[0], remembered, MATCHES)
+    matches = pinned + closest(vectors[0], rest, MATCHES)
     log.info("recall: %d of %d memories sent, %d newly embedded", len(matches), len(remembered), len(missing))
     return sorted(matches, key=lambda item: item["time"]), len(remembered)

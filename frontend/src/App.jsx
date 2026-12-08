@@ -42,6 +42,7 @@ export default function App() {
   // null while checking with the server, then true or false
   const [signedIn, setSignedIn] = useState(null);
   const [screen, setScreen] = useState("approvals");
+  const [turns, setTurns] = useState([]);
   const signedOut = useCallback(() => setSignedIn(false), []);
 
   useEffect(() => {
@@ -53,6 +54,7 @@ export default function App() {
 
   async function signOut() {
     await api.signOut().catch(() => {});
+    setTurns([]);
     signedOut();
   }
 
@@ -78,7 +80,9 @@ export default function App() {
 
       <main>
         {screen === "approvals" && <Approvals onSignedOut={signedOut} />}
-        {screen === "ask" && <Ask onSignedOut={signedOut} onReview={() => setScreen("approvals")} />}
+        {screen === "ask" && (
+          <Ask turns={turns} setTurns={setTurns} onSignedOut={signedOut} onReview={() => setScreen("approvals")} />
+        )}
         {screen === "activity" && <Activity onSignedOut={signedOut} />}
       </main>
 

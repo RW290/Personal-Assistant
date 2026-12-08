@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 const COLORS = { me: "#d8f6ff", person: "#8fdcef", memory: "#b9b4ec", note: "#efc9a8", locked: "#4a5a70" };
+const STARS = { me: [16, 0.9], person: [10, 0.75], memory: [7, 0.75], note: [7, 0.75], locked: [4, 0.35] };
 const SIZES = { me: 1.4, person: 0.7, memory: 0.3, note: 0.3, locked: 0.2 };
 
 function shorten(text, most = 60) {
@@ -40,6 +41,30 @@ export function graphFrom(people, memories) {
     links.push({ source: "me", target: id });
   }
   return { nodes, links };
+}
+
+function starTexture(THREE) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const paint = canvas.getContext("2d");
+  const halo = paint.createRadialGradient(64, 64, 0, 64, 64, 64);
+  halo.addColorStop(0, "rgba(255,255,255,1)");
+  halo.addColorStop(0.08, "rgba(255,255,255,0.85)");
+  halo.addColorStop(0.25, "rgba(255,255,255,0.22)");
+  halo.addColorStop(1, "rgba(255,255,255,0)");
+  paint.fillStyle = halo;
+  paint.fillRect(0, 0, 128, 128);
+  paint.globalCompositeOperation = "lighter";
+  for (const [w, h] of [[64, 2], [2, 64]]) {
+    const ray = paint.createRadialGradient(64, 64, 0, 64, 64, 40);
+    ray.addColorStop(0, "rgba(255,255,255,0.5)");
+    ray.addColorStop(1, "rgba(255,255,255,0)");
+    paint.fillStyle = ray;
+    paint.fillRect(64 - w / 2, 64 - h / 2, w, h);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 function hologram(THREE) {
@@ -87,6 +112,7 @@ export default function Graph({ people, memories, onClose }) {
           import("three-spritetext"),
         ]);
         if (gone || !holder.current) return;
+        const glow = starTexture(THREE);
         graph = new ForceGraph3D(holder.current)
           .backgroundColor("#070b14")
           .showNavInfo(false)
@@ -96,17 +122,28 @@ export default function Graph({ people, memories, onClose }) {
           .nodeLabel((node) => node.name)
           .nodeColor((node) => COLORS[node.kind])
           .nodeVal((node) => SIZES[node.kind])
-          .nodeOpacity(0.75)
-          .nodeThreeObjectExtend(true)
+          .nodeThreeObjectExtend(false)
           .nodeThreeObject((node) => {
-            if (node.kind !== "person" && node.kind !== "me") return null;
-            const label = new SpriteText(node.name, node.kind === "me" ? 3.2 : 2.4, "rgba(170, 228, 242, 0.75)");
-            label.fontFace = "system-ui, -apple-system, sans-serif";
-            label.position.y = node.kind === "me" ? 7 : 5;
-            label.material.depthWrite = false;
-            return label;
+            const group = new THREE.Group();
+            const star = new THREE.Sprite(new THREE.SpriteMaterial({
+              map: glow,
+              color: COLORS[node.kind],
+              transparent: true,
+              opacity: STARS[node.kind][1],
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            }));
+            star.scale.set(STARS[node.kind][0], STARS[node.kind][0], 1);
+            group.add(star);
+            if (node.kind === "person" || node.kind === "me") {
+              const label = new SpriteText(node.name, node.kind === "me" ? 3.2 : 2.4, "rgba(170, 228, 242, 0.7)");
+              label.fontFace = "system-ui, -apple-system, sans-serif";
+              label.position.y = node.kind === "me" ? 7 : 5;
+              label.material.depthWrite = false;
+              group.add(label);
+            }
+            return group;
           })
-          .nodeResolution(16)
           .linkColor((link) => (link.between ? "#7fd6ea" : "#4f8fa3"))
           .linkOpacity(0.28)
           .linkWidth(0)

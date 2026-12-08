@@ -7,8 +7,8 @@ from typing import Literal
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
-import db
-from config import DATABASE_URL
+from backend.core import db
+from backend.core.config import DATABASE_URL
 
 Status = Literal["pending", "approved", "rejected", "done", "failed"]
 KEEP_DAYS = 7

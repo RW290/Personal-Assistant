@@ -5,12 +5,12 @@ import unittest
 from unittest import mock
 from zoneinfo import ZoneInfo
 
-import agent
-import gmail_tool
-from action_log import ActionLog
-from approvals import ApprovalQueue
-from errors import ToolError
-from gmail_tool import GMAIL_SEARCH, GmailInput
+from backend.core import agent
+from backend.core.action_log import ActionLog
+from backend.core.approvals import ApprovalQueue
+from backend.core.errors import ToolError
+from backend.tools import gmail_tool
+from backend.tools.gmail_tool import GMAIL_SEARCH, GmailInput
 from tests import fake_gmail
 from tests.fake_model import FakeModel, answer, tool_call
 

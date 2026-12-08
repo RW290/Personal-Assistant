@@ -47,11 +47,11 @@ Python and FastAPI, a React web app, Postgres, ElevenLabs for speech, hosted on 
 ```bash
 git clone https://github.com/RW290/Personal-Assistant.git
 cd Personal-Assistant
-cp .env.example .env             # then fill in the keys
+cp .env.example .env                # then fill in the keys
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn main:app --reload        # http://localhost:8000, web app at /app/
-python -m unittest               # the tests: no keys needed
+uvicorn backend.main:app --reload   # http://localhost:8000, web app at /app/
+python -m unittest                  # the tests: no keys needed
 ```
 
 Keys never go in code. They live in `.env` on my Mac (ignored by git) and in Replit Secrets when deployed.

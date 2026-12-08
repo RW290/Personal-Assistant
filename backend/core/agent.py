@@ -8,13 +8,11 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import ValidationError
 
-import calendar_tool
-import calendar_write_tool
-import gmail_tool
-from action_log import ActionLog, action_log
-from approvals import Approval, ApprovalQueue, approvals
-from config import AGENT_MODEL, ANTHROPIC_API_KEY
-from errors import ToolError
+from backend.core.action_log import ActionLog, action_log
+from backend.core.approvals import Approval, ApprovalQueue, approvals
+from backend.core.config import AGENT_MODEL, ANTHROPIC_API_KEY
+from backend.core.errors import ToolError
+from backend.tools import calendar_tool, calendar_write_tool, gmail_tool
 
 MAX_ROUNDS = 5
 MAX_TOKENS = 1024

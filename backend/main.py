@@ -1,4 +1,4 @@
-"""The assistant's web server: POST /voice, POST /ask and the web app. Run locally: uvicorn main:app --reload"""
+"""The assistant's web server: POST /voice, POST /ask and the web app. Run locally: uvicorn backend.main:app --reload"""
 import hmac
 import logging
 
@@ -8,10 +8,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from agent import AgentError, run_agent
-from config import ASSISTANT_TOKEN, VOICE_MODE
-from speech import TranscriptionError, transcribe
-from task_parser import (
+from backend.core.agent import AgentError, run_agent
+from backend.core.config import ASSISTANT_TOKEN, VOICE_MODE
+from backend.services.speech import TranscriptionError, transcribe
+from backend.services.task_parser import (
     DEFAULT_TIMEZONE,
     TaskParseError,
     describe_task,
@@ -19,8 +19,8 @@ from task_parser import (
     get_timezone,
     parse_task,
 )
-from webapp import APP_DIR, SESSION_COOKIE, mount_app, valid_session
-from webapp import router as web_router
+from backend.webapp import APP_DIR, SESSION_COOKIE, mount_app, valid_session
+from backend.webapp import router as web_router
 
 MAX_AUDIO_BYTES = 25 * 1024 * 1024  # a minute of iPhone audio is about 1 MB
 MAX_ASK_CHARACTERS = 2000

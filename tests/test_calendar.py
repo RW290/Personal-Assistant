@@ -4,9 +4,9 @@ import json
 import unittest
 from zoneinfo import ZoneInfo
 
-import calendar_tool
-from calendar_tool import CALENDAR_LIST_EVENTS, ListEventsInput
-from calendar_write_tool import CALENDAR_ADD_EVENT, AddEventInput
+from backend.tools import calendar_tool
+from backend.tools.calendar_tool import CALENDAR_LIST_EVENTS, ListEventsInput
+from backend.tools.calendar_write_tool import CALENDAR_ADD_EVENT, AddEventInput
 from tests import fake_calendar
 
 NEW_YORK = ZoneInfo("America/New_York")

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-import google_calendar
+from backend.services import google_calendar
 
 NAME = "calendar_list_events"
 MAX_DAYS = 31

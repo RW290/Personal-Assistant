@@ -7,12 +7,10 @@ import uvicorn
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
-import calendar_tool
-import calendar_write_tool
 import fake_calendar
 import fake_gmail
-import gmail_tool
-import main
+from backend import main
+from backend.tools import calendar_tool, calendar_write_tool, gmail_tool
 
 CALENDAR_SERVICE = "Practice calendar (made-up events)"
 GMAIL_SERVICE = "Practice inbox (made-up emails)"

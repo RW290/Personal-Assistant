@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import google_auth
+from backend.services import google_auth
 
 WAIT_SECONDS = 300
 

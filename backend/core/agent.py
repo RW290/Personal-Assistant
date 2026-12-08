@@ -16,8 +16,8 @@ from backend.core import people as people_memory
 from backend.core.recall import relevant
 from backend.core.review import MAX_REVISIONS, review_draft
 from backend.tools import (
-    calendar_change_tool, calendar_tool, calendar_write_tool, gmail_draft_tool, gmail_tool, memory_tool,
-    messages_draft_tool, people_tool, tasks_tool, weather_tool,
+    calendar_change_tool, calendar_tool, calendar_write_tool, commitments_tool, gmail_draft_tool, gmail_tool,
+    memory_tool, messages_draft_tool, people_tool, tasks_tool, weather_tool,
 )
 
 MAX_ROUNDS = 5
@@ -38,6 +38,7 @@ TOOLS = [
     calendar_write_tool.CALENDAR_ADD_EVENT,
     calendar_change_tool.CALENDAR_CHANGE_EVENT,
     gmail_tool.GMAIL_SEARCH,
+    commitments_tool.COMMITMENTS_FIND,
     gmail_draft_tool.GMAIL_DRAFT,
     messages_draft_tool.MESSAGES_DRAFT,
     memory_tool.MEMORY_UPDATE,
@@ -87,9 +88,11 @@ You are told the current date, time and time zone, and the dates of the coming d
 Resolve days like "today", "tomorrow" or "Friday" by looking them up in that list; do not \
 work dates out yourself. A weekday on its own means the first one in the list.
 
-When they ask for a briefing, like "brief me" or "good morning", read the weather and \
-today's calendar, then answer in up to five short sentences: the weather today first, then \
-what is on their calendar today in order, or that the day is free.
+When they ask for a briefing, like "brief me" or "good morning", read the weather, \
+today's calendar and, with commitments_find, what they said they'd do, then answer in up to \
+five short sentences: the weather today first, then what is on their calendar today in order, \
+or that the day is free, then any promise due today or overdue. When they ask what they said \
+they'd do or what they owe people, use commitments_find.
 
 If the request is unclear in a way that changes the answer, ask one short question instead \
 of guessing.

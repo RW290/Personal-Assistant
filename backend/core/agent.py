@@ -12,8 +12,12 @@ from backend.core.action_log import ActionLog, action_log
 from backend.core.approvals import Approval, ApprovalQueue, approvals
 from backend.core.config import AGENT_MODEL, ANTHROPIC_API_KEY
 from backend.core.errors import ToolError
+from backend.core import people as people_memory
 from backend.core.recall import relevant
-from backend.tools import calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool, memory_tool, weather_tool
+from backend.tools import (
+    calendar_change_tool, calendar_tool, calendar_write_tool, gmail_draft_tool, gmail_tool, memory_tool,
+    messages_draft_tool, people_tool, tasks_tool, weather_tool,
+)
 
 MAX_ROUNDS = 5
 MAX_EARLIER_TURNS = 6
@@ -32,8 +36,13 @@ TOOLS = [
     calendar_write_tool.CALENDAR_ADD_EVENT,
     calendar_change_tool.CALENDAR_CHANGE_EVENT,
     gmail_tool.GMAIL_SEARCH,
+    gmail_draft_tool.GMAIL_DRAFT,
+    messages_draft_tool.MESSAGES_DRAFT,
     memory_tool.MEMORY_UPDATE,
+    people_tool.PEOPLE_UPDATE,
     weather_tool.WEATHER_FORECAST,
+    tasks_tool.TASKS_LIST,
+    tasks_tool.TASKS_UPDATE,
 ]
 TOOLS_BY_NAME = {tool["definition"]["name"]: tool for tool in TOOLS}
 TOOL_DEFINITIONS = [tool["definition"] for tool in TOOLS]
@@ -43,7 +52,7 @@ SYSTEM_PROMPT = """You are a personal assistant answering a request from the per
 work for. The request was typed, or transcribed from speech, so it may contain small \
 transcription mistakes: go by what they meant.
 
-Right now you can do six things besides answering. You can read their calendar with the \
+Right now you can do these things besides answering. You can read their calendar with the \
 calendar_list_events tool: for any question about their calendar or schedule, call it and \
 answer only from what it returns; never guess or answer from memory. You can search and read \
 their email from the last 7 days with the gmail_search tool: for any question about an email, \
@@ -53,10 +62,18 @@ is already on their calendar with the calendar_change_event tool: read the calen
 find the event and its id. Nothing you propose happens until they approve it with a tap in \
 their app, so never say an event was added, changed or deleted. And when they ask you to \
 remember something about them, or to forget it, you can propose that with the memory_update \
-tool. It waits for their tap too, so never say something was saved or forgotten. You can \
-read the weather where they are with the weather_forecast tool. You cannot \
-change or delete anything else, you cannot write or draft an email yet, and you never send \
-anything. If they ask for that, say in one sentence that you can't do it yet.
+tool. It waits for their tap too, so never say something was saved or forgotten. When they \
+tell you who someone is to them or how two people connect, propose it with the people_update \
+tool, which waits for their tap the same way. You can \
+read the weather where they are with the weather_forecast tool. You can read their to-do \
+lists with the tasks_list tool, and propose adding a to-do, changing one or checking one off \
+with the tasks_update tool; that waits for their tap too, so never say a to-do was added, \
+changed or done. When they ask you to write or reply to an email, \
+you can propose a draft with the gmail_draft tool, written the way they write: they send it \
+themselves from their mail app, so never say an email was sent. When they ask you to text \
+someone, you can propose a text with the messages_draft tool; they send it from Messages. You cannot change or delete \
+anything else, and you never send anything. If they ask for that, say in one sentence that \
+you can't do it.
 
 You are told what they have asked you to remember, each thing with its id and the day it was \
 saved. When there is a lot of it, you are told only the things closest to this request, and \
@@ -115,11 +132,14 @@ def build_memory_context(remembered: list[dict], total: int, local_tz) -> str:
     if not remembered:
         return "They have not asked you to remember anything yet."
     lines = "\n".join(
-        f"- [{item['id']}] {item['time'].astimezone(local_tz):%Y-%m-%d}: {item['text']}" for item in remembered
+        f"- [{item['id']}] {item['time'].astimezone(local_tz):%Y-%m-%d}: {item['text']}"
+        + (" (pinned)" if item.get("pinned") else "")
+        for item in remembered
     )
     if len(remembered) < total:
         return (
-            f"They have asked you to remember {total} things. These are the {len(remembered)} closest to this "
+            f"They have asked you to remember {total} things. These are the {len(remembered)} "
+            f"{'pinned ones and the ones ' if any(item.get('pinned') for item in remembered) else ''}closest to this "
             f"request, oldest first, as [id] day saved: fact.\n{lines}"
         )
     return f"What they have asked you to remember, oldest first, as [id] day saved: fact.\n{lines}"
@@ -288,8 +308,10 @@ def run_agent(
     queue: ApprovalQueue | None = None,
     earlier: list[dict] | None = None,
     location: tuple | None = None,
+    on_step=None,
 ) -> dict:
     client = client or claude
+    on_step = on_step or (lambda step: None)
     now = now or dt.datetime.now(local_tz)
     actions = action_log if actions is None else actions
     queue = approvals if queue is None else queue
@@ -301,7 +323,9 @@ def run_agent(
     system = [
         {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
         {"type": "text", "text": build_date_context(now)},
-        {"type": "text", "text": build_memory_context(remembered, total, now.tzinfo)},
+        {"type": "text", "text": "\n\n".join(
+            part for part in (build_memory_context(remembered, total, now.tzinfo), people_memory.context()) if part
+        )},
     ]
     messages = []
     decided = {item.id: item for item in queue.list()} if any(turn.get("waiting") for turn in earlier) else {}
@@ -313,6 +337,7 @@ def run_agent(
     cards = []
 
     for round_number in range(1, MAX_ROUNDS + 1):
+        on_step("Thinking" if round_number == 1 else "Putting the answer together")
         response = ask_model(client, system, messages)
 
         if response.stop_reason == "refusal":
@@ -336,6 +361,7 @@ def run_agent(
         results = []
         waiting = []
         for call in calls:
+            on_step(TOOLS_BY_NAME.get(call.name, {}).get("doing", "Working on it"))
             started = time.monotonic()
             problem, content, write = run_tool(call, local_tz, now, location)
             duration_ms = round((time.monotonic() - started) * 1000)

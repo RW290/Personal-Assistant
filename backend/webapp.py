@@ -13,6 +13,9 @@ from backend.core.agent import TOOLS_BY_NAME, run_approved
 from backend.core.approvals import AlreadyDecided, Approval, NotFound, Status, approvals
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import conversation
+from backend.core.memory import MAX_PINNED, memory
+from backend.core.people import people
+from backend.core.replies import replies
 
 SESSION_COOKIE = "assistant_session"
 SESSION_SECONDS = 14 * 24 * 3600  # two weeks; Face ID passkeys in Milestone 4 make this shorter
@@ -85,6 +88,104 @@ def list_actions() -> list[dict]:
     return action_log.list()
 
 
+def shown_memory(item: dict) -> dict:
+    return {"id": item["id"], "time": item["time"].isoformat(), "text": item["text"], "pinned": bool(item.get("pinned"))}
+
+
+@router.get("/memories")
+def list_memories() -> list[dict]:
+    return [shown_memory(item) for item in reversed(memory.list())]
+
+
+class Pin(BaseModel):
+    pinned: bool
+
+
+@router.post("/memories/{memory_id}/pin")
+def pin_memory(memory_id: str, body: Pin) -> dict:
+    item = memory.get(memory_id)
+    if item is None:
+        raise HTTPException(404, "No such memory.")
+    if body.pinned and not item.get("pinned") and sum(1 for each in memory.list() if each.get("pinned")) >= MAX_PINNED:
+        raise HTTPException(409, f"At most {MAX_PINNED} memories can be pinned. Unpin one first.")
+    memory.set_pinned(memory_id, body.pinned)
+    return shown_memory({**item, "pinned": body.pinned})
+
+
+@router.post("/memories/{memory_id}/forget")
+def forget_memory(memory_id: str) -> dict:
+    # My own tap on Forget in the web app is the approval, so it is deleted right away and logged.
+    item = memory.get(memory_id)
+    if item is None or not memory.delete(memory_id):
+        raise HTTPException(404, "No such memory.")
+    action_log.add(
+        request_id="web-app",
+        request="Forget, tapped in the web app",
+        tool="memory_update",
+        arguments={"action": "forget", "memory_id": memory_id},
+        reason="I tapped Forget on the Memory screen.",
+        ok=True,
+        error=None,
+        duration_ms=0,
+        note="ran after I approved it",
+        what=f"Forget: “{item['text']}”",
+        service="Memory",
+    )
+    return {"forgotten": memory_id}
+
+
+@router.get("/people")
+def list_people() -> dict:
+    everyone = people.list()
+    by_id = {person["id"]: person for person in everyone}
+    return {
+        "people": [{"id": p["id"], "name": p["name"], "relation": p["relation"]} for p in everyone],
+        "links": [
+            {"id": link["id"], "names": [by_id[link["a"]]["name"], by_id[link["b"]]["name"]], "relation": link["relation"]}
+            for link in people.list_links()
+            if link["a"] in by_id and link["b"] in by_id
+        ],
+    }
+
+
+def log_tap(what: str, arguments: dict) -> None:
+    action_log.add(
+        request_id="web-app",
+        request="Forget, tapped in the web app",
+        tool="people_update",
+        arguments=arguments,
+        reason="I tapped Forget on the Memory screen.",
+        ok=True,
+        error=None,
+        duration_ms=0,
+        note="ran after I approved it",
+        what=what,
+        service="People",
+    )
+
+
+@router.post("/people/{person_id}/forget")
+def forget_person(person_id: str) -> dict:
+    person = people.get(person_id)
+    if person is None or not people.forget(person_id):
+        raise HTTPException(404, "No such person.")
+    log_tap(f"Forget {person['name']}", {"action": "forget", "person_id": person_id})
+    return {"forgotten": person_id}
+
+
+@router.post("/people/links/{link_id}/forget")
+def forget_link(link_id: str) -> dict:
+    if not people.unlink(link_id):
+        raise HTTPException(404, "No such link.")
+    log_tap("Forget a link between two people", {"action": "unlink", "link_id": link_id})
+    return {"forgotten": link_id}
+
+
+@router.get("/replies")
+def list_replies() -> list[dict]:
+    return [{**reply, "time": reply["time"].isoformat()} for reply in replies.list()]
+
+
 @router.get("/conversation")
 def show_conversation() -> list[dict]:
     return [
@@ -121,6 +222,7 @@ def _decide(approval_id: str, approve: bool) -> Approval:
         return item
     # The only place a write runs: after my tap, with the arguments exactly as they were queued.
     ok, result = run_approved(item)
+    replies.add("\u2713 Done" if ok else "\u2717 Didn't work", f"{item.summary}. {result}")
     return approvals.finish(item.id, ok, result)
 
 

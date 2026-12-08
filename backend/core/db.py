@@ -48,6 +48,27 @@ CREATE TABLE IF NOT EXISTS memories (
     text text NOT NULL
 );
 ALTER TABLE memories ADD COLUMN IF NOT EXISTS embedding real[];
+ALTER TABLE memories ADD COLUMN IF NOT EXISTS pinned boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS people (
+    id text PRIMARY KEY,
+    name text NOT NULL,
+    relation text NOT NULL,
+    time timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS people_links (
+    id text PRIMARY KEY,
+    a text NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    b text NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    relation text NOT NULL,
+    time timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS replies (
+    id text PRIMARY KEY,
+    time timestamptz NOT NULL,
+    title text NOT NULL,
+    message text NOT NULL,
+    heard boolean NOT NULL
+);
 """
 
 

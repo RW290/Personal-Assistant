@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-const COLORS = { me: "#ffffff", person: "#7cc4ff", memory: "#b48cff", note: "#ffb86b", locked: "#5b6275" };
-const SIZES = { me: 6, person: 3, memory: 1, note: 1, locked: 0.6 };
+const COLORS = { me: "#d8f6ff", person: "#8fdcef", memory: "#b9b4ec", note: "#efc9a8", locked: "#4a5a70" };
+const SIZES = { me: 1.4, person: 0.7, memory: 0.3, note: 0.3, locked: 0.2 };
 
 function shorten(text, most = 60) {
   return text.length > most ? `${text.slice(0, most - 1)}…` : text;
@@ -42,6 +42,20 @@ export function graphFrom(people, memories) {
   return { nodes, links };
 }
 
+function hologram(THREE) {
+  const shell = new THREE.IcosahedronGeometry(120, 4);
+  const group = new THREE.Group();
+  group.add(new THREE.LineSegments(
+    new THREE.WireframeGeometry(shell),
+    new THREE.LineBasicMaterial({ color: 0x5fc8e0, transparent: true, opacity: 0.05, depthWrite: false })
+  ));
+  group.add(new THREE.Points(
+    shell,
+    new THREE.PointsMaterial({ color: 0x9fe6f5, size: 1.4, transparent: true, opacity: 0.35, depthWrite: false })
+  ));
+  return group;
+}
+
 export function only(data, kinds) {
   const nodes = data.nodes.filter((node) => node.kind === "me" || kinds.has(node.kind === "locked" ? "note" : node.kind));
   const kept = new Set(nodes.map((node) => node.id));
@@ -74,7 +88,7 @@ export default function Graph({ people, memories, onClose }) {
         ]);
         if (gone || !holder.current) return;
         graph = new ForceGraph3D(holder.current)
-          .backgroundColor("#04050c")
+          .backgroundColor("#070b14")
           .showNavInfo(false)
           .width(holder.current.clientWidth)
           .height(holder.current.clientHeight)
@@ -82,23 +96,24 @@ export default function Graph({ people, memories, onClose }) {
           .nodeLabel((node) => node.name)
           .nodeColor((node) => COLORS[node.kind])
           .nodeVal((node) => SIZES[node.kind])
-          .nodeOpacity(0.95)
+          .nodeOpacity(0.75)
           .nodeThreeObjectExtend(true)
           .nodeThreeObject((node) => {
             if (node.kind !== "person" && node.kind !== "me") return null;
-            const label = new SpriteText(node.name, node.kind === "me" ? 5 : 3.5, "#e6e9f5");
+            const label = new SpriteText(node.name, node.kind === "me" ? 3.2 : 2.4, "rgba(170, 228, 242, 0.75)");
             label.fontFace = "system-ui, -apple-system, sans-serif";
-            label.position.y = node.kind === "me" ? 11 : 8;
+            label.position.y = node.kind === "me" ? 7 : 5;
             label.material.depthWrite = false;
             return label;
           })
           .nodeResolution(16)
-          .linkColor((link) => (link.between ? "#7cc4ff" : "#3a4466"))
-          .linkOpacity(0.5)
-          .linkWidth((link) => (link.between ? 1.2 : 0.3))
-          .linkDirectionalParticles((link) => (link.between ? 3 : 1))
-          .linkDirectionalParticleWidth(1.2)
-          .linkDirectionalParticleSpeed(0.004)
+          .linkColor((link) => (link.between ? "#7fd6ea" : "#4f8fa3"))
+          .linkOpacity(0.28)
+          .linkWidth(0)
+          .linkDirectionalParticles((link) => (link.between ? 2 : 0))
+          .linkDirectionalParticleWidth(0.6)
+          .linkDirectionalParticleColor(() => "#bdf1ff")
+          .linkDirectionalParticleSpeed(0.003)
           .linkLabel((link) => link.label || "")
           .onNodeClick((node) => {
             setPicked(node);
@@ -106,11 +121,12 @@ export default function Graph({ people, memories, onClose }) {
             const ratio = 1 + distance / Math.max(1, Math.hypot(node.x, node.y, node.z));
             graph.cameraPosition({ x: node.x * ratio, y: node.y * ratio, z: node.z * ratio }, node, 1200);
           });
-        graph.postProcessingComposer().addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 1.1, 0.5, 0.1));
+        graph.postProcessingComposer().addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.3, 0.4));
         graph.d3Force("link").distance((link) => (link.between ? 45 : link.source.kind === "me" ? 70 : 30));
         graph.d3Force("charge").strength(-90);
         graph.controls().autoRotate = true;
-        graph.controls().autoRotateSpeed = 0.6;
+        graph.controls().autoRotateSpeed = 0.35;
+        graph.scene().add(hologram(THREE));
         drawn.current = graph;
       } catch (e) {
         if (!gone) setProblem("The graph couldn't start on this device.");

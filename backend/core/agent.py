@@ -288,8 +288,10 @@ def run_agent(
     queue: ApprovalQueue | None = None,
     earlier: list[dict] | None = None,
     location: tuple | None = None,
+    on_step=None,
 ) -> dict:
     client = client or claude
+    on_step = on_step or (lambda step: None)
     now = now or dt.datetime.now(local_tz)
     actions = action_log if actions is None else actions
     queue = approvals if queue is None else queue
@@ -313,6 +315,7 @@ def run_agent(
     cards = []
 
     for round_number in range(1, MAX_ROUNDS + 1):
+        on_step("Thinking" if round_number == 1 else "Putting the answer together")
         response = ask_model(client, system, messages)
 
         if response.stop_reason == "refusal":
@@ -336,6 +339,7 @@ def run_agent(
         results = []
         waiting = []
         for call in calls:
+            on_step(TOOLS_BY_NAME.get(call.name, {}).get("doing", "Working on it"))
             started = time.monotonic()
             problem, content, write = run_tool(call, local_tz, now, location)
             duration_ms = round((time.monotonic() - started) * 1000)

@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from backend.core import progress
 from backend.core.agent import AgentError, run_agent
 from backend.core.config import ASSISTANT_TOKEN, VOICE_MODE
 from backend.core.conversation import conversation
@@ -199,6 +200,12 @@ class Ask(BaseModel):
     timezone: str = DEFAULT_TIMEZONE
     latitude: float | None = None
     longitude: float | None = None
+    progress_id: str | None = None
+
+
+@app.get("/api/progress/{progress_id}")
+def show_progress(progress_id: str):
+    return {"step": progress.get_step(progress_id)}
 
 
 @app.post("/ask")
@@ -212,12 +219,18 @@ def ask(request: Request, body: Ask):
     if len(text) > MAX_ASK_CHARACTERS:
         raise HTTPException(413, "That request is too long.")
 
+    progress_id = body.progress_id if body.progress_id and progress.PROGRESS_ID.fullmatch(body.progress_id) else None
     earlier = conversation.list()
     try:
-        result = run_agent(text, local_tz, earlier=earlier, location=rough_place(body.latitude, body.longitude))
+        result = run_agent(
+            text, local_tz, earlier=earlier, location=rough_place(body.latitude, body.longitude),
+            on_step=lambda step: progress.set_step(progress_id, step),
+        )
     except AgentError as e:
         log.error("ask failed: %s", e.kind)  # the code only: the message can hold content
         raise HTTPException(502, str(e))
+    finally:
+        progress.finish(progress_id)
 
     # Sizes and counts only, never content.
     log.info(

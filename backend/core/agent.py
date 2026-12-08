@@ -78,7 +78,10 @@ of guessing.
 The request may be a follow-up. When it is, their earlier requests and your answers come \
 before it, oldest first. Use them to tell what the new request refers to, like "that one" or \
 an answer to a question you asked. They don't include what the tools returned, so call a \
-tool again for any detail they don't state.
+tool again for any detail they don't state. When an earlier answer was waiting for their tap, \
+a note after it says what happened since. If an event they approved was added, a follow-up \
+like "make it 11" is about that event: find it with calendar_list_events and change it, \
+don't add a second one.
 
 If a tool returns an error, read what it says. When it tells you how to fix the call, fix it \
 and call the tool again. Otherwise tell the person in one sentence what went wrong.
@@ -227,6 +230,24 @@ def waiting_message(waiting: list[Approval], failed: int) -> str:
     return message
 
 
+OUTCOMES = {
+    "pending": "still waiting for their tap",
+    "approved": "approved, and running now",
+    "rejected": "rejected, so nothing was changed",
+    "done": "approved and done",
+    "failed": "approved, but it failed",
+}
+
+
+def with_outcomes(answer: str, waiting: list[str] | None, decided: dict[str, Approval]) -> str:
+    """Adds what happened to each write this answer was waiting on, so a follow-up knows it was approved."""
+    items = [decided[item_id] for item_id in waiting or [] if item_id in decided]
+    notes = [f"{item.summary}: {OUTCOMES[item.status]}." for item in items]
+    if not notes:
+        return answer
+    return answer + "\n\nWhat happened since: " + " ".join(notes)
+
+
 def run_approved(item: Approval, actions: ActionLog | None = None) -> tuple[bool, str]:
     """Runs a write I approved, exactly as it was queued, and records it in the action log."""
     actions = action_log if actions is None else actions
@@ -283,9 +304,10 @@ def run_agent(
         {"type": "text", "text": build_memory_context(remembered, total, now.tzinfo)},
     ]
     messages = []
+    decided = {item.id: item for item in queue.list()} if any(turn.get("waiting") for turn in earlier) else {}
     for turn in earlier:
         messages.append({"role": "user", "content": turn["asked"]})
-        messages.append({"role": "assistant", "content": turn["answer"]})
+        messages.append({"role": "assistant", "content": with_outcomes(turn["answer"], turn.get("waiting"), decided)})
     messages.append({"role": "user", "content": request})
     tool_calls = []
     cards = []

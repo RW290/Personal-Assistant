@@ -40,7 +40,7 @@ The full rules are in [RULES.md](RULES.md).
 
 The core is my own agent loop on Claude's Messages API, with no agent framework: tool calling, an approval queue and an action log, written with Claude Code and reviewed by me line by line. Later the same agent is rebuilt in LangGraph and compared with mine on the same evals.
 
-Python and FastAPI, a React web app, Postgres, ElevenLabs for speech, hosted on Replit. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
+Python and FastAPI, a React web app, Postgres, ElevenLabs for speech, OpenAI embeddings for searching memory, hosted on Replit. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 
 ## Get started
 

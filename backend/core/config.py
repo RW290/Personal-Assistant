@@ -25,6 +25,7 @@ VOICE_MODE = os.environ.get("VOICE_MODE", "").strip().lower() or "task"
 if VOICE_MODE not in ("task", "agent"):
     raise RuntimeError("VOICE_MODE must be task or agent")
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
 
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()

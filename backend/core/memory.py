@@ -1,4 +1,4 @@
-"""What I asked it to remember about me: short sentences, each with the time it was saved. In Postgres when DATABASE_URL is set, else in memory."""
+"""What I asked it to remember about me: short sentences, each with the time it was saved and, once it has been searched, its embedding. In Postgres when DATABASE_URL is set, else in memory."""
 import datetime as dt
 import secrets
 import threading
@@ -8,10 +8,11 @@ from backend.core.config import DATABASE_URL
 
 MAX_MEMORIES = 100
 MAX_CHARACTERS = 300
+Vector = list[float]
 
 
 def new_memory(text: str, now: dt.datetime | None) -> dict:
-    return {"id": secrets.token_hex(4), "time": now or dt.datetime.now(dt.timezone.utc), "text": text}
+    return {"id": secrets.token_hex(4), "time": now or dt.datetime.now(dt.timezone.utc), "text": text, "embedding": None}
 
 
 class Memory:
@@ -33,6 +34,12 @@ class Memory:
         with self.lock:
             return next((item for item in self.items if item["id"] == memory_id), None)
 
+    def set_embedding(self, memory_id: str, embedding: Vector) -> None:
+        with self.lock:
+            for item in self.items:
+                if item["id"] == memory_id:
+                    item["embedding"] = embedding
+
     def delete(self, memory_id: str) -> bool:
         with self.lock:
             kept = [item for item in self.items if item["id"] != memory_id]
@@ -53,7 +60,10 @@ class PostgresMemory:
     def add(self, text: str, now: dt.datetime | None = None) -> dict:
         item = new_memory(text, now)
         with db.connect(self.url) as connection:
-            connection.execute("INSERT INTO memories (id, time, text) VALUES (%(id)s, %(time)s, %(text)s)", item)
+            connection.execute(
+                "INSERT INTO memories (id, time, text, embedding) VALUES (%(id)s, %(time)s, %(text)s, %(embedding)s)",
+                item,
+            )
         return item
 
     def list(self) -> list[dict]:
@@ -63,6 +73,10 @@ class PostgresMemory:
     def get(self, memory_id: str) -> dict | None:
         with db.connect(self.url) as connection:
             return connection.execute("SELECT * FROM memories WHERE id = %s", [memory_id]).fetchone()
+
+    def set_embedding(self, memory_id: str, embedding: Vector) -> None:
+        with db.connect(self.url) as connection:
+            connection.execute("UPDATE memories SET embedding = %s WHERE id = %s", [embedding, memory_id])
 
     def delete(self, memory_id: str) -> bool:
         with db.connect(self.url) as connection:

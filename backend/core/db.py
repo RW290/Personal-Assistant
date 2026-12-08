@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS memories (
     time timestamptz NOT NULL,
     text text NOT NULL
 );
+ALTER TABLE memories ADD COLUMN IF NOT EXISTS embedding real[];
 """
 
 

@@ -103,6 +103,11 @@ class TestRunAll(unittest.TestCase):
         self.assertEqual((len(fake_gmail.EMAILS), len(fake_calendar.EVENTS), len(fake_tasks.START)), (emails, events, tasks))
         self.assertIn("Overall: 1/1 (100%) passed", runner.summary(results))
 
+    def test_both_loops_run_the_same_case(self):
+        model = FakeModel([answer("Hi."), answer("Hi.")])
+        results = runner.run_all(model, now=NOW, only="help", say=lambda line: None, loops=("mine", "langgraph"))
+        self.assertEqual([(r["loop"], r["passed"]) for r in results], [("mine", True), ("langgraph", True)])
+
     def test_forget_case_finds_the_seeded_memory(self):
         model = FakeModel([answer("Which one?")])
         runner.run_all(model, now=NOW, only="forget-locker", say=lambda line: None)

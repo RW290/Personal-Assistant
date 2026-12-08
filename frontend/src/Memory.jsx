@@ -53,8 +53,72 @@ function Item({ item, onChanged, onError }) {
   );
 }
 
+function ForgetButton({ onForget, onChanged, onError }) {
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  async function forget() {
+    setBusy(true);
+    try {
+      await onForget();
+      onChanged();
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  }
+  return (
+    <button
+      className={confirming ? "danger small" : "secondary small"}
+      disabled={busy}
+      onClick={() => (confirming ? forget() : setConfirming(true))}
+    >
+      {confirming ? "Tap again" : "Forget"}
+    </button>
+  );
+}
+
+function People({ data, onChanged, onError }) {
+  if (!data) return null;
+  return (
+    <>
+      <h2 className="section-title">People</h2>
+      {data.people.length === 0 && (
+        <div className="card empty-card">
+          <p>No one yet. Tell it: "Maya is my sister".</p>
+        </div>
+      )}
+      {data.people.length > 0 && (
+        <div className="card people">
+          {data.people.map((person) => (
+            <div className="person-row" key={person.id}>
+              <span>
+                <strong>{person.name}</strong>
+                {person.relation && <span className="relation"> · {person.relation}</span>}
+              </span>
+              <ForgetButton onForget={() => api.forgetPerson(person.id)} onChanged={onChanged} onError={onError} />
+            </div>
+          ))}
+          {data.links.map((link) => (
+            <div className="person-row link" key={link.id}>
+              <span>
+                {link.names[0]} and {link.names[1]}
+                <span className="relation"> · {link.relation}</span>
+              </span>
+              <ForgetButton onForget={() => api.forgetLink(link.id)} onChanged={onChanged} onError={onError} />
+            </div>
+          ))}
+        </div>
+      )}
+      <h2 className="section-title">About you</h2>
+    </>
+  );
+}
+
 export default function Memory({ onSignedOut }) {
   const [items, setItems] = useState(null); // null while loading
+  const [people, setPeople] = useState(null);
   const [error, setError] = useState("");
 
   const onError = useCallback(
@@ -68,7 +132,9 @@ export default function Memory({ onSignedOut }) {
   const load = useCallback(async () => {
     setError("");
     try {
-      setItems(await api.memories());
+      const [memories, known] = await Promise.all([api.memories(), api.people()]);
+      setItems(memories);
+      setPeople(known);
     } catch (e) {
       onError(e);
     }
@@ -82,10 +148,12 @@ export default function Memory({ onSignedOut }) {
     <>
       <p className="lead">
         What you asked it to remember, newest first. Pinned memories go with every request; the rest are sent when
-        they fit the request. To add one, ask: "remember that…".
+        they fit the request. To add one, ask: "remember that…". People are who you've told it about and how they
+        connect, names and relationships only.
       </p>
       {error && <p className="error-banner">{error}</p>}
       {items === null && <LoadingState label="Loading…" />}
+      <People data={people} onChanged={load} onError={onError} />
       {items?.length === 0 && (
         <div className="card empty-card">
           <p>Nothing remembered yet.</p>

@@ -14,6 +14,7 @@ from backend.core.approvals import AlreadyDecided, Approval, NotFound, Status, a
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import conversation
 from backend.core.memory import MAX_PINNED, memory
+from backend.core.people import people
 from backend.core.replies import replies
 
 SESSION_COOKIE = "assistant_session"
@@ -131,6 +132,53 @@ def forget_memory(memory_id: str) -> dict:
         service="Memory",
     )
     return {"forgotten": memory_id}
+
+
+@router.get("/people")
+def list_people() -> dict:
+    everyone = people.list()
+    by_id = {person["id"]: person for person in everyone}
+    return {
+        "people": [{"id": p["id"], "name": p["name"], "relation": p["relation"]} for p in everyone],
+        "links": [
+            {"id": link["id"], "names": [by_id[link["a"]]["name"], by_id[link["b"]]["name"]], "relation": link["relation"]}
+            for link in people.list_links()
+            if link["a"] in by_id and link["b"] in by_id
+        ],
+    }
+
+
+def log_tap(what: str, arguments: dict) -> None:
+    action_log.add(
+        request_id="web-app",
+        request="Forget, tapped in the web app",
+        tool="people_update",
+        arguments=arguments,
+        reason="I tapped Forget on the Memory screen.",
+        ok=True,
+        error=None,
+        duration_ms=0,
+        note="ran after I approved it",
+        what=what,
+        service="People",
+    )
+
+
+@router.post("/people/{person_id}/forget")
+def forget_person(person_id: str) -> dict:
+    person = people.get(person_id)
+    if person is None or not people.forget(person_id):
+        raise HTTPException(404, "No such person.")
+    log_tap(f"Forget {person['name']}", {"action": "forget", "person_id": person_id})
+    return {"forgotten": person_id}
+
+
+@router.post("/people/links/{link_id}/forget")
+def forget_link(link_id: str) -> dict:
+    if not people.unlink(link_id):
+        raise HTTPException(404, "No such link.")
+    log_tap("Forget a link between two people", {"action": "unlink", "link_id": link_id})
+    return {"forgotten": link_id}
 
 
 @router.get("/replies")

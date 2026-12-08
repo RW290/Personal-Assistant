@@ -41,6 +41,9 @@ export const api = {
   memories: () => request("/api/memories"),
   pinMemory: (id, pinned) => post(`/api/memories/${id}/pin`, { pinned }),
   forgetMemory: (id) => post(`/api/memories/${id}/forget`),
+  people: () => request("/api/people"),
+  forgetPerson: (id) => post(`/api/people/${id}/forget`),
+  forgetLink: (id) => post(`/api/people/links/${id}/forget`),
   conversation: () => request("/api/conversation"),
   newConversation: () => post("/api/conversation/clear"),
 };

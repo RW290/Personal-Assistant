@@ -1,6 +1,6 @@
 # Running on Replit
 
-This is the existing Python 3.12 / FastAPI backend for an iPhone Shortcut, plus the small React web app it serves at `/app` (built into `web/dist`, which is committed, so no Node is needed). Keep its structure and stack; see README.md for the plan and trust rules, and CLAUDE.md for how changes are made.
+This is the existing Python 3.12 / FastAPI backend for an iPhone Shortcut, plus the small React web app it serves at `/app` (built into `web/dist`, which is committed, so no Node is needed). Keep its structure and stack; see RULES.md for the trust and privacy rules, and CLAUDE.md for how changes are made.
 
 ## Required configuration
 

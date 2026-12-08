@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.core import safety
 from backend.core.config import AGENT_MODEL, ANTHROPIC_API_KEY
 from backend.core.errors import ToolError
 from backend.tools import gmail_tool
@@ -77,6 +78,7 @@ def find(arguments: CommitmentsInput, local_tz: ZoneInfo, now: dt.datetime) -> s
     if not emails:
         return json.dumps({"promises": [], "emails_read": 0})
     try:
+        safety.check_cap()
         response = client.messages.parse(
             model=AGENT_MODEL,
             max_tokens=2048,
@@ -85,9 +87,12 @@ def find(arguments: CommitmentsInput, local_tz: ZoneInfo, now: dt.datetime) -> s
             messages=[{"role": "user", "content": json.dumps({"today": now.date().isoformat(), "sent_emails": emails})}],
             output_format=Promises,
         )
+    except safety.CapReached as error:
+        raise ToolError(str(error)) from error
     except (anthropic.APIConnectionError, anthropic.APIStatusError) as error:
         log.warning("commitments: the finder failed, %s", type(error).__name__)
         raise ToolError("Finding promises didn't work this time. Tell the user in one sentence.") from error
+    safety.record(AGENT_MODEL, getattr(response, "usage", None))
     found = response.parsed_output.promises if response.parsed_output else []
     by_id = {email["id"]: email for email in emails}
     promises = [

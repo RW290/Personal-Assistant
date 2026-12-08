@@ -12,7 +12,7 @@ from typing import Literal
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.core import db
+from backend.core import db, safety
 from backend.core.config import ANTHROPIC_API_KEY, DATABASE_URL, REFLECTION_MODEL
 from backend.core.errors import ToolError
 from backend.core.people import people
@@ -109,6 +109,7 @@ Use names exactly as in the list of people they know when the person is there. T
 def find(text: str, today: dt.date) -> list[Proposal]:
     known = [person["name"] + (f" ({person['relation']})" if person["relation"] else "") for person in people.list()]
     try:
+        safety.check_cap()
         response = client.messages.parse(
             model=REFLECTION_MODEL,
             max_tokens=4096,
@@ -117,9 +118,12 @@ def find(text: str, today: dt.date) -> list[Proposal]:
                 {"today": today.isoformat(), "people_they_know": known, "reflection": text})}],
             output_format=Proposals,
         )
+    except safety.CapReached as error:
+        raise ReflectionError(f"Saved, but not read: {error}") from error
     except (anthropic.APIConnectionError, anthropic.APIStatusError) as error:
         log.warning("reflections: the finder failed, %s", type(error).__name__)
         raise ReflectionError("Saved, but finding what to keep didn't work this time.") from error
+    safety.record(REFLECTION_MODEL, getattr(response, "usage", None))
     if response.parsed_output is None:
         return []
     return response.parsed_output.proposals[:MAX_PROPOSALS]

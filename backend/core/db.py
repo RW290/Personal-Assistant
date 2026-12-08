@@ -95,6 +95,14 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
     auth text NOT NULL,
     time timestamptz NOT NULL
 );
+CREATE TABLE IF NOT EXISTS settings (
+    key text PRIMARY KEY,
+    value text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS spending (
+    month text PRIMARY KEY,
+    dollars double precision NOT NULL
+);
 """
 
 

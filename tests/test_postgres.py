@@ -7,7 +7,7 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 from backend import main, webapp
-from backend.core import agent, approvals, db
+from backend.core import agent, approvals, db, safety
 from backend.core.action_log import ActionLog, PostgresActionLog
 from backend.core.approvals import AlreadyDecided, NotFound, PostgresApprovalQueue
 from backend.core.config import ASSISTANT_TOKEN
@@ -358,3 +358,24 @@ class PushSubscriptionsOnPostgres(unittest.TestCase):
         self.assertEqual(len(saved.list()), MAX_SUBSCRIPTIONS)
         saved.remove("https://web.push.apple.com/0")
         self.assertNotIn("https://web.push.apple.com/0", [item["endpoint"] for item in saved.list()])
+
+
+class TheBrakesOnPostgres(OnPostgres):
+    def setUp(self):
+        super().setUp()
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS settings, spending")
+        self.brakes = safety.PostgresSafety(URL)
+
+    def test_changes_start_on_and_the_switch_survives_a_restart(self):
+        self.assertTrue(self.brakes.writes_on())
+        self.brakes.set_writes(False)
+        self.assertFalse(safety.PostgresSafety(URL).writes_on())
+        self.brakes.set_writes(True)
+        self.assertTrue(self.brakes.writes_on())
+
+    def test_spending_adds_up_by_month(self):
+        self.brakes.add_spend("2026-12", 0.25)
+        self.brakes.add_spend("2026-12", 0.5)
+        self.assertAlmostEqual(self.brakes.spent_in("2026-12"), 0.75)
+        self.assertEqual(self.brakes.spent_in("2027-01"), 0.0)

@@ -15,7 +15,7 @@ from backend.core.approvals import AlreadyDecided, Approval, NotFound, Status, a
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import conversation
 from backend.core.memory import MAX_PINNED, memory
-from backend.core import push
+from backend.core import push, safety
 from backend.core import reflections as reflecting
 from backend.core.people import people
 from backend.core.replies import replies
@@ -350,6 +350,21 @@ def push_unsubscribe(body: PushEndpoint) -> dict:
     return {"on": False}
 
 
+class WritesSwitch(BaseModel):
+    on: bool
+
+
+@router.get("/safety")
+def show_safety():
+    return safety.report()
+
+
+@router.post("/safety/writes")
+def switch_writes(body: WritesSwitch):
+    safety.safety.set_writes(body.on)
+    return safety.report()
+
+
 @router.post("/approvals/{approval_id}/approve")
 def approve(approval_id: str) -> ShownApproval:
     return shown(_decide(approval_id, approve=True))
@@ -361,6 +376,8 @@ def reject(approval_id: str) -> ShownApproval:
 
 
 def _decide(approval_id: str, approve: bool) -> Approval:
+    if approve and not safety.safety.writes_on():
+        raise HTTPException(423, "Changes are turned off. Turn them back on in the menu, then approve it.")
     try:
         item = approvals.decide(approval_id, approve)
     except NotFound:

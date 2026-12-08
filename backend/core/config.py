@@ -37,6 +37,10 @@ if VOICE_MODE not in ("task", "agent"):
 WEB_SEARCH = os.environ.get("WEB_SEARCH", "").strip().lower() or "off"
 if WEB_SEARCH not in ("on", "off"):
     raise RuntimeError("WEB_SEARCH must be on or off")
+try:
+    COST_CAP_DOLLARS = float(os.environ.get("COST_CAP_DOLLARS", "").strip() or "10")
+except ValueError:
+    raise RuntimeError("COST_CAP_DOLLARS must be a number of dollars, or 0 for no cap")
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
 OPENAI_BASE_URL = _https_address("OPENAI_BASE_URL", "https://api.openai.com/v1")

@@ -89,6 +89,7 @@ export default function App() {
   const [waiting, setWaiting] = useState(0);
   const [notifications, setNotifications] = useState("unsupported");
   const [pushProblem, setPushProblem] = useState("");
+  const [brakes, setBrakes] = useState(null);
   const signedOut = useCallback(() => setSignedIn(false), []);
 
   const countWaiting = useCallback(() => {
@@ -107,8 +108,15 @@ export default function App() {
   }, [signedIn, screen, countWaiting]);
 
   useEffect(() => {
-    if (menuOpen) pushState().then(setNotifications).catch(() => setNotifications("unsupported"));
+    if (!menuOpen) return;
+    pushState().then(setNotifications).catch(() => setNotifications("unsupported"));
+    api.safety().then(setBrakes).catch(() => setBrakes(null));
   }, [menuOpen]);
+
+  async function toggleWrites() {
+    if (!brakes) return;
+    setBrakes(await api.setWrites(!brakes.writes).catch(() => brakes));
+  }
 
   async function toggleNotifications() {
     setPushProblem("");
@@ -187,6 +195,21 @@ export default function App() {
               <span>{PUSH_LABELS[notifications]}</span>
             </button>
             {pushProblem && <p className="menu-problem">{pushProblem}</p>}
+            {brakes && (
+              <>
+                <button
+                  className={brakes.writes ? "menu-notify on" : "menu-notify off"}
+                  onClick={toggleWrites}
+                  aria-pressed={brakes.writes}
+                >
+                  <span>{brakes.writes ? "Changes allowed" : "Changes turned off"}</span>
+                </button>
+                <p className="menu-spend">
+                  This month: ${brakes.spent.toFixed(2)}
+                  {brakes.cap ? ` of $${brakes.cap}` : ""}
+                </p>
+              </>
+            )}
             <button className="menu-signout" onClick={signOut}>
               <span>Sign out</span>
             </button>

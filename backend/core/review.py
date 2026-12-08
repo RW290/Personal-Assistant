@@ -5,6 +5,7 @@ import logging
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.core import safety
 from backend.core.config import AGENT_MODEL
 
 MAX_REVISIONS = 2
@@ -32,6 +33,7 @@ class Review(BaseModel):
 def review_draft(client, request: str, draft: dict) -> list[str]:
     """Returns what to fix, or [] when it is fine. A review that can't run never blocks the draft."""
     try:
+        safety.check_cap()
         response = client.messages.parse(
             model=AGENT_MODEL,
             max_tokens=1024,
@@ -40,9 +42,10 @@ def review_draft(client, request: str, draft: dict) -> list[str]:
             messages=[{"role": "user", "content": json.dumps({"user_asked": request, "draft": draft})}],
             output_format=Review,
         )
-    except (anthropic.APIConnectionError, anthropic.APIStatusError) as error:
+    except (anthropic.APIConnectionError, anthropic.APIStatusError, safety.CapReached) as error:
         log.warning("review: skipped, %s", type(error).__name__)
         return []
+    safety.record(AGENT_MODEL, getattr(response, "usage", None))
     if response.stop_reason != "end_turn" or response.parsed_output is None:
         return []
     review = response.parsed_output

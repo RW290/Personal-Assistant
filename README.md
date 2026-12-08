@@ -25,7 +25,7 @@ I'm building it in small working steps. Speaking a request, asking about my cale
 ## How I use it
 
 - **The Action button** is for anything I can say in a breath: add a to-do, add or move an event, ask what's on Friday, remember something. The answer comes back as a notification.
-- **The web app** sits on my iPhone's home screen. It is where I approve or reject every change with a tap, type a request when I can't talk, and see what the assistant did and why.
+- **The web app** sits on my iPhone's home screen. It is where I approve or reject every change with a tap, type or speak a request, and see what the assistant did and why.
 
 ## It never acts on its own
 

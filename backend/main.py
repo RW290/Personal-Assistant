@@ -127,6 +127,28 @@ def reply(request: Request, asked: str, result: dict) -> dict:
     }
 
 
+def heard(file: UploadFile) -> tuple[bytes, str]:
+    """Returns the recording and its words, or raises the error to send back."""
+    audio = file.file.read(MAX_AUDIO_BYTES + 1)
+    if len(audio) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "That recording is too long.")
+    try:
+        transcript = transcribe(audio, file.filename or "recording.m4a")
+    except TranscriptionError as e:
+        log.error("transcription failed: %s", e)
+        raise HTTPException(502, "Couldn't transcribe the recording.")
+    if not transcript:
+        raise HTTPException(400, "I didn't hear anything.")
+    return audio, transcript
+
+
+@app.post("/transcribe")
+def transcribe_only(file: UploadFile):
+    audio, transcript = heard(file)
+    log.info("transcribe: %d bytes of audio, %d characters", len(audio), len(transcript))  # sizes only
+    return {"ok": True, "text": transcript}
+
+
 @app.post("/voice")
 def voice(
     request: Request,
@@ -139,17 +161,7 @@ def voice(
     if local_tz is None:
         raise HTTPException(400, f"Unknown time zone {timezone!r}.")
 
-    audio = file.file.read(MAX_AUDIO_BYTES + 1)
-    if len(audio) > MAX_AUDIO_BYTES:
-        raise HTTPException(413, "That recording is too long.")
-
-    try:
-        transcript = transcribe(audio, file.filename or "recording.m4a")
-    except TranscriptionError as e:
-        log.error("transcription failed: %s", e)
-        raise HTTPException(502, "Couldn't transcribe the recording.")
-    if not transcript:
-        raise HTTPException(400, "I didn't hear anything.")
+    audio, transcript = heard(file)
 
     if VOICE_MODE == "agent":
         earlier = conversation.list()

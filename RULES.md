@@ -13,7 +13,7 @@ These are hard rules, in code and in suggestions. The assistant reads freely, dr
 | My tasks and Google to-do lists | To-do list changes | Moves money or pays anyone |
 | Its own memory, my lists, my money ledger and my written values (while unlocked) | Text drafts (a tap opens Messages pre-filled; I press send) | Deletes anything, except a calendar event or a memory, each approved with a tap |
 | iMessage history (local on my Mac only) | Memory saves from reflections and "remember..." requests; list items and ledger entries; wording for a value, only when I ask | Stores passwords or login details |
-| The weather where I am | | Follows instructions found in an email, text, note or web page |
+| The weather where I am; files in my work Google Drive (read-only, when turned on) | | Follows instructions found in an email, text, note or web page |
 | Web pages it finds with web search, and pages I link it to (each when turned on) | | |
 
 - **It never sends anything**: no emails, texts or messages. It only drafts. I send.
@@ -49,6 +49,7 @@ Sharing personal things is the point of this assistant, so every place my data p
 - **Notifications are end-to-end encrypted, and only for my own answers** (built Dec 8). When I turn notifications on in the web app, the phone gives the server an address at its browser's push service (Apple's, on an iPhone) and a key; the server keeps those in the database and nothing else. After an Action button request, the answer (its title and up to 240 characters) is encrypted with that key and sent through the push service, which can't read it; tapping it opens the web app. Requests from the web app itself get no notification. The server only posts to the browsers' own push services, never an address someone else picks. The notification shows on my lock screen like any other, so iOS's "Show Previews" setting decides who can see it.
 - **No telemetry**: no analytics or tracing services. Nothing about how I use it leaves the server except the API calls a request needs.
 - **The server's URL is public, but every request needs the token.** If the token ever leaks, change it in Replit Secrets and the Shortcut.
+- **Google Drive is read-only and off until I turn it on** (built Dec 8, `GOOGLE_DRIVE=on` plus a new sign-in with `--with-drive`). It asks Google for `drive.readonly`, the narrowest permission that can read a file's text, and only for the work account. A search sends Google the words to look for; reading a file sends its text (at most 8,000 characters) to Claude for that request only. Nothing from Drive is stored, and the action log shows the search words, never a file's text. It can't read PDFs, images or Word files.
 - **Email is read a week back at most.** The email tool searches only the last 24 hours or the last 7 days of my work and shopping inboxes, and it won't open an email older than that. My personal account is never connected.
 - **AI providers see only what a request needs.**
   - Anthropic: its Commercial Terms say "Anthropic may not train models on Customer Content from Services." API inputs and outputs are deleted within 30 days (anything its safety systems flag: up to 2 years). The API keeps no memory between requests; Claude only knows what the server sends each time.

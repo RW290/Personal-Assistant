@@ -15,6 +15,7 @@
 - **Calendar**: answers questions about my calendar ("what's on Friday?") and proposes new events, changes and deletions for my approval.
 - **Email**: searches and reads my email, and drafts replies in my style for me to send myself.
 - **Texts**: drafts texts in my style. A tap opens Messages with the text filled in, and I press send.
+- **Google Drive**: finds and reads my documents, notes, sheets and slides, read-only, when I turn it on.
 - **To-do lists**: keeps my Google to-do lists current, with every change waiting for my approval.
 - **People memory**: remembers people, what I've told it about them and how they connect to me.
 - **Commitments and reminders**: notices things I said I'd do and reminds me.

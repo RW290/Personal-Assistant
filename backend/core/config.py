@@ -37,6 +37,9 @@ if VOICE_MODE not in ("task", "agent"):
 WEB_SEARCH = os.environ.get("WEB_SEARCH", "").strip().lower() or "off"
 if WEB_SEARCH not in ("on", "off"):
     raise RuntimeError("WEB_SEARCH must be on or off")
+GOOGLE_DRIVE = os.environ.get("GOOGLE_DRIVE", "").strip().lower() or "off"
+if GOOGLE_DRIVE not in ("on", "off"):
+    raise RuntimeError("GOOGLE_DRIVE must be on or off")
 WEB_FETCH = os.environ.get("WEB_FETCH", "").strip().lower() or "off"
 if WEB_FETCH not in ("on", "off"):
     raise RuntimeError("WEB_FETCH must be on or off")

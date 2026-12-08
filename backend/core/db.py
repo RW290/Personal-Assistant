@@ -62,6 +62,21 @@ CREATE TABLE IF NOT EXISTS people_links (
     relation text NOT NULL,
     time timestamptz NOT NULL
 );
+CREATE TABLE IF NOT EXISTS people_notes (
+    id text PRIMARY KEY,
+    person_id text NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    sealed text NOT NULL,
+    time timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS vault (
+    id integer PRIMARY KEY CHECK (id = 1),
+    public_key text NOT NULL,
+    by_passkey text NOT NULL,
+    by_recovery text NOT NULL,
+    credential_id text NOT NULL,
+    salt text NOT NULL,
+    minutes integer NOT NULL
+);
 CREATE TABLE IF NOT EXISTS replies (
     id text PRIMARY KEY,
     time timestamptz NOT NULL,

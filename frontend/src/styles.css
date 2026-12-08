@@ -975,3 +975,37 @@ button.small {
   width: auto;
   flex: none;
 }
+
+.card.vault p {
+  margin: 4px 0 10px;
+}
+
+.card.vault.unlocked {
+  border-left: 4px solid var(--ok);
+}
+
+.card.vault select {
+  flex: 1;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+
+.recovery {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+}
+
+.recovery-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.recovery-form input {
+  flex: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}

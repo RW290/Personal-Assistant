@@ -6,11 +6,14 @@ import threading
 
 from backend.core import db
 from backend.core.config import DATABASE_URL
+from backend.core.vault import vault
 
 MAX_PEOPLE = 300
 MAX_LINKS = 600
 MAX_NAME = 80
 MAX_RELATION = 120
+MAX_NOTE = 500
+MAX_NOTES = 1000
 
 
 def new_id() -> str:
@@ -25,6 +28,7 @@ class People:
     def __init__(self):
         self.people = {}
         self.links = {}
+        self.notes = {}
         self.lock = threading.Lock()
 
     def add(self, name: str, relation: str) -> dict:
@@ -53,7 +57,22 @@ class People:
             if self.people.pop(person_id, None) is None:
                 return False
             self.links = {key: link for key, link in self.links.items() if person_id not in (link["a"], link["b"])}
+            self.notes = {key: note for key, note in self.notes.items() if note["person_id"] != person_id}
             return True
+
+    def add_note(self, person_id: str, sealed: str) -> dict:
+        note = {"id": new_id(), "person_id": person_id, "sealed": sealed, "time": now_utc()}
+        with self.lock:
+            self.notes[note["id"]] = note
+        return note
+
+    def list_notes(self) -> list[dict]:
+        with self.lock:
+            return sorted(self.notes.values(), key=lambda note: note["time"])
+
+    def forget_note(self, note_id: str) -> bool:
+        with self.lock:
+            return self.notes.pop(note_id, None) is not None
 
     def link(self, a: str, b: str, relation: str) -> dict:
         found = {"id": new_id(), "a": a, "b": b, "relation": relation, "time": now_utc()}
@@ -71,7 +90,7 @@ class People:
 
     def clear(self) -> None:
         with self.lock:
-            self.people, self.links = {}, {}
+            self.people, self.links, self.notes = {}, {}, {}
 
 
 class PostgresPeople:
@@ -100,6 +119,7 @@ class PostgresPeople:
     def forget(self, person_id: str) -> bool:
         with db.connect(self.url) as connection:
             connection.execute("DELETE FROM people_links WHERE a = %s OR b = %s", [person_id, person_id])
+            connection.execute("DELETE FROM people_notes WHERE person_id = %s", [person_id])
             return connection.execute("DELETE FROM people WHERE id = %s", [person_id]).rowcount == 1
 
     def link(self, a: str, b: str, relation: str) -> dict:
@@ -113,8 +133,20 @@ class PostgresPeople:
     def unlink(self, link_id: str) -> bool:
         return self.run("DELETE FROM people_links WHERE id = %s", [link_id]).rowcount == 1
 
+    def add_note(self, person_id: str, sealed: str) -> dict:
+        note = {"id": new_id(), "person_id": person_id, "sealed": sealed, "time": now_utc()}
+        self.run("INSERT INTO people_notes (id, person_id, sealed, time) VALUES (%(id)s, %(person_id)s, %(sealed)s, %(time)s)", note)
+        return note
+
+    def list_notes(self) -> list[dict]:
+        return self.run("SELECT * FROM people_notes ORDER BY time").fetchall()
+
+    def forget_note(self, note_id: str) -> bool:
+        return self.run("DELETE FROM people_notes WHERE id = %s", [note_id]).rowcount == 1
+
     def clear(self) -> None:
         with db.connect(self.url) as connection:
+            connection.execute("DELETE FROM people_notes")
             connection.execute("DELETE FROM people_links")
             connection.execute("DELETE FROM people")
 
@@ -137,4 +169,17 @@ def context() -> str:
     text = "People they know, as [id] name: who they are to them.\n" + "\n".join(lines)
     if links:
         text += "\n\nHow those people connect to each other, as [id] person and person: how.\n" + "\n".join(links)
+    notes = [note for note in people.list_notes() if note["person_id"] in by_id]
+    if notes:
+        opened = [(note, vault.read(note["sealed"])) for note in notes]
+        if any(text_ is None for _, text_ in opened):
+            text += (
+                f"\n\nThey have {len(notes)} private notes about these people, locked right now. If a question needs "
+                "them, say in one sentence that their notes are locked and they can unlock them with Face ID on the "
+                "Memory screen of the web app. Never guess what the notes say."
+            )
+        else:
+            text += "\n\nTheir private notes about these people, as name: note.\n" + "\n".join(
+                f"{by_id[note['person_id']]['name']}: {text_}" for note, text_ in opened
+            )
     return text

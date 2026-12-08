@@ -21,9 +21,9 @@ NOW = dt.datetime(2026, 3, 4, 14, 30, tzinfo=NEW_YORK)
 SIGNED_IN = {"X-Assistant-Token": ASSISTANT_TOKEN}
 
 
-def change(action, name="", relation="", person_id="", other_person_id="") -> dict:
+def change(action, name="", relation="", person_id="", other_person_id="", note="") -> dict:
     return {"action": action, "name": name, "relation": relation, "person_id": person_id,
-            "other_person_id": other_person_id, "reason": "The user told me about someone."}
+            "other_person_id": other_person_id, "note": note, "reason": "The user told me about someone."}
 
 
 class TheStore:

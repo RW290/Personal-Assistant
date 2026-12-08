@@ -63,6 +63,7 @@ Keys never go in code. They live in `.env` on my Mac (ignored by git) and in Rep
 | The rules: trust, privacy and how tools are built | [RULES.md](RULES.md) |
 | Which keys it needs, and what each is for | [.env.example](.env.example) |
 | A demo on a made-up calendar and inbox | [scripts/demo_server.py](scripts/demo_server.py) |
+| The evals: 50 requests and 10 prompt-injection tests on made-up data | [scripts/run_evals.py](scripts/run_evals.py) |
 | Running it on Replit | [replit.md](replit.md) |
 | The privacy policy Google's sign-in screen links to | [docs/privacy.md](docs/privacy.md) |
 | How I work with Claude Code | [CLAUDE.md](CLAUDE.md) |

@@ -531,6 +531,23 @@ button:disabled {
   line-height: 1.55;
 }
 
+.conversation-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 2px 12px;
+}
+
+.conversation-bar .muted {
+  margin: 0;
+}
+
+.conversation-bar .ghost-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .reply-actions {
   margin-top: 14px;
 }

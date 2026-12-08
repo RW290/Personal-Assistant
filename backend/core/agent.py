@@ -15,6 +15,7 @@ from backend.core.errors import ToolError
 from backend.tools import calendar_tool, calendar_write_tool, gmail_tool
 
 MAX_ROUNDS = 5
+MAX_EARLIER_TURNS = 6
 MAX_TOKENS = 1024
 RETRY_MAX_TOKENS = 4096
 DAYS_LISTED = 14
@@ -28,7 +29,7 @@ TOOLS_BY_NAME = {tool["definition"]["name"]: tool for tool in TOOLS}
 TOOL_DEFINITIONS = [tool["definition"] for tool in TOOLS]
 
 # Must be identical on every request so it can be cached: anything that changes goes in build_date_context.
-SYSTEM_PROMPT = """You are a personal assistant answering one request from the person you \
+SYSTEM_PROMPT = """You are a personal assistant answering a request from the person you \
 work for. The request was typed, or transcribed from speech, so it may contain small \
 transcription mistakes: go by what they meant.
 
@@ -48,6 +49,11 @@ work dates out yourself. A weekday on its own means the first one in the list.
 
 If the request is unclear in a way that changes the answer, ask one short question instead \
 of guessing.
+
+The request may be a follow-up. When it is, their earlier requests and your answers come \
+before it, oldest first. Use them to tell what the new request refers to, like "that one" or \
+an answer to a question you asked. They don't include what the tools returned, so call a \
+tool again for any detail they don't state.
 
 If a tool returns an error, read what it says. When it tells you how to fix the call, fix it \
 and call the tool again. Otherwise tell the person in one sentence what went wrong.
@@ -216,6 +222,7 @@ def run_agent(
     now: dt.datetime | None = None,
     actions: ActionLog | None = None,
     queue: ApprovalQueue | None = None,
+    earlier: list[dict] | None = None,
 ) -> dict:
     client = client or claude
     now = now or dt.datetime.now(local_tz)
@@ -228,7 +235,11 @@ def run_agent(
         {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
         {"type": "text", "text": build_date_context(now)},
     ]
-    messages = [{"role": "user", "content": request}]
+    messages = []
+    for turn in (earlier or [])[-MAX_EARLIER_TURNS:]:
+        messages.append({"role": "user", "content": turn["asked"]})
+        messages.append({"role": "assistant", "content": turn["answer"]})
+    messages.append({"role": "user", "content": request})
     tool_calls = []
 
     for round_number in range(1, MAX_ROUNDS + 1):

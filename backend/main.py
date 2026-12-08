@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.core.agent import AgentError, run_agent
+from backend.core.agent import MAX_EARLIER_TURNS, AgentError, run_agent
 from backend.core.config import ASSISTANT_TOKEN, VOICE_MODE
 from backend.services.speech import TranscriptionError, transcribe
 from backend.services.task_parser import (
@@ -24,6 +24,7 @@ from backend.webapp import router as web_router
 
 MAX_AUDIO_BYTES = 25 * 1024 * 1024  # a minute of iPhone audio is about 1 MB
 MAX_ASK_CHARACTERS = 2000
+MAX_EARLIER_CHARACTERS = 6000
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("assistant")
@@ -146,9 +147,15 @@ def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
     }
 
 
+class Turn(BaseModel):
+    asked: str
+    answer: str
+
+
 class Ask(BaseModel):
     text: str
     timezone: str = DEFAULT_TIMEZONE
+    earlier: list[Turn] = []
 
 
 @app.post("/ask")
@@ -161,17 +168,22 @@ def ask(body: Ask):
         raise HTTPException(400, "There's no request to answer.")
     if len(text) > MAX_ASK_CHARACTERS:
         raise HTTPException(413, "That request is too long.")
+    earlier = [turn.model_dump() for turn in body.earlier[-MAX_EARLIER_TURNS:]]
+    if any(not turn["asked"].strip() or not turn["answer"].strip() for turn in earlier):
+        raise HTTPException(400, "An earlier part of this conversation is empty. Start a new one.")
+    if sum(len(turn["asked"]) + len(turn["answer"]) for turn in earlier) > MAX_EARLIER_CHARACTERS:
+        raise HTTPException(413, "That conversation is too long. Start a new one.")
 
     try:
-        result = run_agent(text, local_tz)
+        result = run_agent(text, local_tz, earlier=earlier)
     except AgentError as e:
         log.error("ask failed: %s", e.kind)  # the code only: the message can hold content
         raise HTTPException(502, str(e))
 
     # Sizes and counts only, never content.
     log.info(
-        "ask: %d characters in, %d out, %d rounds, %d tool calls",
-        len(text), len(result["answer"]), result["rounds"], len(result["tool_calls"]),
+        "ask: %d characters in, %d out, %d earlier turns, %d rounds, %d tool calls",
+        len(text), len(result["answer"]), len(earlier), result["rounds"], len(result["tool_calls"]),
     )
     return {
         "ok": True,

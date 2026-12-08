@@ -2,10 +2,11 @@ import { useState } from "react";
 import { api, SignedOutError } from "./api.js";
 import { ProgressBar, Spinner } from "./Loading.jsx";
 
-export default function Ask({ onSignedOut, onReview }) {
+const EARLIER_TURNS_SENT = 6;
+
+export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [reply, setReply] = useState(null); // { asked, title, message, waiting }
   const [error, setError] = useState("");
 
   async function submit(event) {
@@ -15,8 +16,9 @@ export default function Ask({ onSignedOut, onReview }) {
     setBusy(true);
     setError("");
     try {
-      const body = await api.ask(asked);
-      setReply({ asked, title: body.title, message: body.message, waiting: body.waiting ?? [] });
+      const earlier = turns.slice(-EARLIER_TURNS_SENT).map((turn) => ({ asked: turn.asked, answer: turn.message }));
+      const body = await api.ask(asked, earlier);
+      setTurns([...turns, { asked, title: body.title, message: body.message, waiting: body.waiting ?? [] }]);
       setText("");
     } catch (e) {
       if (e instanceof SignedOutError) onSignedOut();
@@ -35,7 +37,7 @@ export default function Ask({ onSignedOut, onReview }) {
         </p>
         <textarea
           rows={3}
-          placeholder="What's on Friday?"
+          placeholder={turns.length > 0 ? "Ask a follow-up…" : "What's on Friday?"}
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
@@ -55,12 +57,21 @@ export default function Ask({ onSignedOut, onReview }) {
 
       {error && <p className="error-banner">{error}</p>}
 
-      {reply && (
-        <article className="card">
-          <p className="meta">You asked: “{reply.asked}”</p>
-          <h2>{reply.title}</h2>
-          <p className="answer">{reply.message}</p>
-          {reply.waiting.length > 0 && (
+      {turns.length > 0 && (
+        <div className="conversation-bar">
+          <p className="muted">Your next request continues this conversation.</p>
+          <button className="ghost-btn" disabled={busy} onClick={() => setTurns([])}>
+            New conversation
+          </button>
+        </div>
+      )}
+
+      {[...turns].reverse().map((turn, index) => (
+        <article className="card" key={turns.length - index}>
+          <p className="meta">You asked: “{turn.asked}”</p>
+          <h2>{turn.title}</h2>
+          <p className="answer">{turn.message}</p>
+          {turn.waiting.length > 0 && (
             <div className="reply-actions">
               <button className="primary" onClick={onReview}>
                 Review in Approvals
@@ -68,7 +79,7 @@ export default function Ask({ onSignedOut, onReview }) {
             </div>
           )}
         </article>
-      )}
+      ))}
     </>
   );
 }

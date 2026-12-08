@@ -78,6 +78,66 @@ class AnswersDirectly(unittest.TestCase):
         self.assertIn(f"- Friday: {FRIDAY}", dates["text"])
 
 
+class AFollowUp(unittest.TestCase):
+    EARLIER = [
+        {"asked": "Put lunch on my calendar", "answer": "What day and time?"},
+        {"asked": "Friday", "answer": "What time on Friday?"},
+    ]
+
+    def follow_up(self, request: str, model: FakeModel, earlier: list, queue: ApprovalQueue | None = None) -> dict:
+        return agent.run_agent(
+            request, NEW_YORK, client=model, now=NOW, actions=ActionLog(), queue=queue or ApprovalQueue(), earlier=earlier
+        )
+
+    def test_earlier_turns_come_before_the_new_request_oldest_first(self):
+        model = FakeModel([answer("Done thinking.")])
+
+        self.follow_up("At noon", model, self.EARLIER)
+
+        self.assertEqual(
+            model.requests[0]["messages"],
+            [
+                {"role": "user", "content": "Put lunch on my calendar"},
+                {"role": "assistant", "content": "What day and time?"},
+                {"role": "user", "content": "Friday"},
+                {"role": "assistant", "content": "What time on Friday?"},
+                {"role": "user", "content": "At noon"},
+            ],
+        )
+
+    def test_only_the_last_six_turns_are_sent(self):
+        model = FakeModel([answer("Hello.")])
+        many = [{"asked": f"Question {number}", "answer": f"Answer {number}"} for number in range(1, 10)]
+
+        self.follow_up("And now?", model, many)
+
+        sent = model.requests[0]["messages"]
+        self.assertEqual(len(sent), 2 * agent.MAX_EARLIER_TURNS + 1)
+        self.assertEqual(sent[0], {"role": "user", "content": "Question 4"})
+        self.assertEqual(sent[-1], {"role": "user", "content": "And now?"})
+
+    def test_the_fixed_part_of_the_prompt_is_the_same_with_or_without_earlier_turns(self):
+        first, second = FakeModel([answer("Hello.")]), FakeModel([answer("Hello.")])
+
+        run("Hi", first)
+        self.follow_up("At noon", second, self.EARLIER)
+
+        self.assertEqual(first.requests[0]["system"], second.requests[0]["system"])
+        self.assertEqual(first.requests[0]["tools"], second.requests[0]["tools"])
+
+    def test_a_write_in_a_follow_up_still_waits_for_a_tap(self):
+        queue = ApprovalQueue()
+        model = FakeModel([tool_call("calendar_add_event", DINNER_CALL)])
+
+        result = self.follow_up(
+            "At 7", model, [{"asked": "Add dinner with Alex on Friday", "answer": "What time?"}], queue
+        )
+
+        self.assertEqual(len(result["waiting"]), 1)
+        self.assertEqual([item.status for item in queue.list()], ["pending"])
+        self.assertEqual(queue.list()[0].request, "At 7")
+
+
 class CallsTheToolOnce(unittest.TestCase):
     def test_the_tool_runs_and_its_result_goes_back_to_the_model(self):
         model = FakeModel(

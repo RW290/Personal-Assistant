@@ -364,13 +364,14 @@ def run_agent(
     request_id = uuid.uuid4().hex
 
     earlier = (earlier or [])[-MAX_EARLIER_TURNS:]
-    remembered, total = relevant("\n".join([turn["asked"] for turn in earlier[-TURNS_SEARCHED:]] + [request]))
+    asked = "\n".join([turn["asked"] for turn in earlier[-TURNS_SEARCHED:]] + [request])
+    remembered, total = relevant(asked)
     # Never changed during a request: Claude's thinking blocks are only valid while everything before them is the same.
     system = [
         {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
         {"type": "text", "text": build_date_context(now)},
         {"type": "text", "text": "\n\n".join(
-            part for part in (build_memory_context(remembered, total, now.tzinfo), people_memory.context()) if part
+            part for part in (build_memory_context(remembered, total, now.tzinfo), people_memory.context(asked)) if part
         )},
     ]
     messages = []

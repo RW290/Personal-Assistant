@@ -41,7 +41,7 @@ def build(client, local_tz: ZoneInfo, now: dt.datetime, location=None, checkpoin
         if "system" not in remembered_cache:
             remembered, total = relevant(request)
             memory_text = "\n\n".join(
-                part for part in (agent.build_memory_context(remembered, total, now.tzinfo), people_memory.context()) if part
+                part for part in (agent.build_memory_context(remembered, total, now.tzinfo), people_memory.context(request)) if part
             )
             remembered_cache["system"] = [
                 {"type": "text", "text": agent.SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},

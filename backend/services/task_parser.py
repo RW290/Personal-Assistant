@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import anthropic
 from pydantic import BaseModel, Field
 
-from config import ANTHROPIC_API_KEY
+from backend.core.config import ANTHROPIC_API_KEY
 
 MODEL = "claude-haiku-5-5"
 # Used when the phone doesn't say where I am. Moves into facts memory in Milestone 1.

@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
-import google_auth
+from backend.services import google_auth
 from tests.fake_google import FakeGoogle
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "google_signin.py"

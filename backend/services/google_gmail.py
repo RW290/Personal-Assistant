@@ -6,9 +6,9 @@ import re
 
 import httpx
 
-import config
-import google_auth
-from errors import ToolError
+from backend.core import config
+from backend.core.errors import ToolError
+from backend.services import google_auth
 
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
 SIGNIN_COMMANDS = {

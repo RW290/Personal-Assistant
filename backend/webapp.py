@@ -1,4 +1,4 @@
-"""The web app's server side: sign-in, the approval routes, and serving the built React app (web/dist) at /app."""
+"""The web app's server side: sign-in, the approval routes, and serving the built React app (frontend/dist) at /app."""
 import hashlib
 import hmac
 import time
@@ -8,14 +8,14 @@ from fastapi import APIRouter, FastAPI, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from action_log import action_log
-from agent import run_approved
-from approvals import AlreadyDecided, Approval, NotFound, Status, approvals
-from config import ASSISTANT_TOKEN
+from backend.core.action_log import action_log
+from backend.core.agent import run_approved
+from backend.core.approvals import AlreadyDecided, Approval, NotFound, Status, approvals
+from backend.core.config import ASSISTANT_TOKEN
 
 SESSION_COOKIE = "assistant_session"
 SESSION_SECONDS = 14 * 24 * 3600  # two weeks; Face ID passkeys in Milestone 4 make this shorter
-APP_DIR = Path(__file__).parent / "web" / "dist"
+APP_DIR = Path(__file__).parent.parent / "frontend" / "dist"
 
 router = APIRouter(prefix="/api")
 

@@ -1,7 +1,7 @@
 """A made-up inbox that stands in for Gmail in tests and demos. Every person, shop and bank is invented."""
 import datetime as dt
 
-from errors import ToolError
+from backend.core.errors import ToolError
 
 # id, account, hours ago, from, to, subject, body.
 EMAILS = [

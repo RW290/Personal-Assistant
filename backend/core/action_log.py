@@ -4,8 +4,8 @@ import threading
 
 from psycopg.types.json import Jsonb
 
-import db
-from config import DATABASE_URL
+from backend.core import db
+from backend.core.config import DATABASE_URL
 
 KEEP_DAYS = 7
 

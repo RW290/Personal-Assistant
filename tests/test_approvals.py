@@ -153,6 +153,16 @@ class TheRoutes(unittest.TestCase):
 
         self.assertEqual(notes, ["ran after I approved it", "waiting for my approval"])
 
+    def test_root_serves_web_app_to_browsers_and_json_health_check_otherwise(self):
+        health = self.server.get("/", headers={"Accept": "application/json"})
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json(), {"status": "ok"})
+
+        browser = self.server.get("/", headers={"Accept": "text/html,application/xhtml+xml"})
+        self.assertEqual(browser.status_code, 200)
+        self.assertIn("text/html", browser.headers["content-type"])
+        self.assertIn("<div id=\"root\">", browser.text)
+
 
 if __name__ == "__main__":
     unittest.main()

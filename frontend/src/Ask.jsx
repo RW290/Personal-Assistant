@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, SignedOutError } from "./api.js";
+import { ProgressBar, Spinner } from "./Loading.jsx";
 
 export default function Ask({ onSignedOut, onReview }) {
   const [text, setText] = useState("");
@@ -39,11 +40,20 @@ export default function Ask({ onSignedOut, onReview }) {
           onChange={(event) => setText(event.target.value)}
         />
         <button className="primary" disabled={busy || !text.trim()}>
-          {busy ? "Asking…" : "Ask"}
+          <span className="btn-content">
+            {busy && <Spinner size={15} />}
+            <span>{busy ? "Asking…" : "Ask"}</span>
+          </span>
         </button>
       </form>
 
-      {error && <p className="error">{error}</p>}
+      {busy && (
+        <div className="card progress-card">
+          <ProgressBar label="Working on your request…" />
+        </div>
+      )}
+
+      {error && <p className="error-banner">{error}</p>}
 
       {reply && (
         <article className="card">
@@ -51,9 +61,11 @@ export default function Ask({ onSignedOut, onReview }) {
           <h2>{reply.title}</h2>
           <p className="answer">{reply.message}</p>
           {reply.waiting.length > 0 && (
-            <button className="primary" onClick={onReview}>
-              Review in Approvals
-            </button>
+            <div className="reply-actions">
+              <button className="primary" onClick={onReview}>
+                Review in Approvals
+              </button>
+            </div>
           )}
         </article>
       )}

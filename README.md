@@ -20,7 +20,7 @@
 - **Commitments and reminders**: notices things I said I'd do and reminds me.
 - **Morning briefing**: a short summary when I ask for it: the weather where I am, today's calendar and, later, open commitments.
 
-I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, remembering what I tell it, and a briefing with the weather and today's calendar are built; the rest is on the way.
+I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, drafting an email for me to send, keeping my to-do lists, remembering what I tell it, and a briefing with the weather and today's calendar are built; the rest is on the way.
 
 ## How I use it
 
@@ -63,6 +63,7 @@ Keys never go in code. They live in `.env` on my Mac (ignored by git) and in Rep
 | The rules: trust, privacy and how tools are built | [RULES.md](RULES.md) |
 | Which keys it needs, and what each is for | [.env.example](.env.example) |
 | A demo on a made-up calendar and inbox | [scripts/demo_server.py](scripts/demo_server.py) |
+| The evals: 50 requests and 10 prompt-injection tests on made-up data | [scripts/run_evals.py](scripts/run_evals.py) |
 | Running it on Replit | [replit.md](replit.md) |
 | The privacy policy Google's sign-in screen links to | [docs/privacy.md](docs/privacy.md) |
 | How I work with Claude Code | [CLAUDE.md](CLAUDE.md) |

@@ -180,4 +180,5 @@ CALENDAR_CHANGE_EVENT = {
     "is_write": True,
     "label": "Change or delete a calendar event",
     "service": calendar_tool.SERVICE,
+    "doing": "Drafting the change for your approval",
 }

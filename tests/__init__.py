@@ -9,10 +9,11 @@ for name in ("DATABASE_URL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE
     os.environ[name] = ""
 
 from backend.core import recall
-from backend.tools import calendar_tool, gmail_tool, weather_tool
-from tests import fake_calendar, fake_embeddings, fake_gmail, fake_weather
+from backend.tools import calendar_tool, gmail_tool, tasks_tool, weather_tool
+from tests import fake_calendar, fake_embeddings, fake_gmail, fake_tasks, fake_weather
 
 calendar_tool.CALENDAR = fake_calendar
 gmail_tool.GMAIL = fake_gmail
 weather_tool.WEATHER = fake_weather
+tasks_tool.TASKS = fake_tasks
 recall.EMBEDDINGS = fake_embeddings

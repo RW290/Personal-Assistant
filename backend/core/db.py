@@ -89,6 +89,12 @@ CREATE TABLE IF NOT EXISTS replies (
     message text NOT NULL,
     heard boolean NOT NULL
 );
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    endpoint text PRIMARY KEY,
+    p256dh text NOT NULL,
+    auth text NOT NULL,
+    time timestamptz NOT NULL
+);
 """
 
 

@@ -82,9 +82,15 @@ Make a Shortcut and put it on the Action button (Settings > Action Button > Shor
    - `timezone`: your time zone, like `America/Los_Angeles`;
    - `latitude` and `longitude`: from the location (optional);
    - header `X-Assistant-Token`: your token.
-4. **Get Dictionary Value** `title` and `message`, then **Show Notification** with them, and **Open URLs** with `app_url` (when there is one) to jump to the web app.
+4. **Get Dictionary Value** `pushed`. **If** it isn't `true`: **Get Dictionary Value** `title` and `message`, then **Show Notification** with them. When it is `true`, the server has already sent the answer to the web app as a notification, so the Shortcut shows nothing: tapping the web app's notification opens the app itself, where a tap on a Shortcuts alert can only open Shortcuts.
 
 Set `VOICE_MODE=agent` so spoken requests go through the agent loop. Add the web app to your home screen from Safari (Share > Add to Home Screen) to approve changes with a tap.
+
+## 7. Notifications from the web app
+
+1. Run `python scripts/make_push_keys.py` once and put the two lines it prints, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, in `.env` and in Replit Secrets (the published app too). Optionally set `VAPID_SUBJECT` to a `mailto:` address of yours.
+2. Open the web app **from the home screen icon** (notifications need iOS 16.4 or later and only work there, not in a Safari tab), open the menu and tap **Turn on notifications**, then Allow. A "Notifications are on" notification confirms it.
+3. Change step 4 of the Shortcut as above, so it only shows its own alert when `pushed` isn't `true`.
 
 ## What assumes it's me
 

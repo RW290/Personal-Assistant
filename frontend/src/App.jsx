@@ -5,6 +5,7 @@ import Approvals from "./Approvals.jsx";
 import Ask from "./Ask.jsx";
 import { LoadingState } from "./Loading.jsx";
 import Memory from "./Memory.jsx";
+import { pushState, turnOffPush, turnOnPush } from "./push.js";
 import SignIn from "./SignIn.jsx";
 
 function ApprovalsIcon() {
@@ -54,6 +55,23 @@ function screenFromLink() {
   return SCREENS.some((item) => item.id === asked) ? asked : "ask";
 }
 
+const PUSH_LABELS = {
+  on: "Notifications on",
+  off: "Turn on notifications",
+  blocked: "Notifications are off in Settings",
+  unsupported: "Add to Home Screen for notifications",
+  working: "Turning on…",
+};
+
+function BellIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9" />
+      <path d="M10.3 20a1.9 1.9 0 0 0 3.4 0" />
+    </svg>
+  );
+}
+
 function MenuIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
@@ -69,6 +87,8 @@ export default function App() {
   const [turns, setTurns] = useState([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [waiting, setWaiting] = useState(0);
+  const [notifications, setNotifications] = useState("unsupported");
+  const [pushProblem, setPushProblem] = useState("");
   const signedOut = useCallback(() => setSignedIn(false), []);
 
   const countWaiting = useCallback(() => {
@@ -85,6 +105,22 @@ export default function App() {
     document.addEventListener("visibilitychange", whenShown);
     return () => document.removeEventListener("visibilitychange", whenShown);
   }, [signedIn, screen, countWaiting]);
+
+  useEffect(() => {
+    if (menuOpen) pushState().then(setNotifications).catch(() => setNotifications("unsupported"));
+  }, [menuOpen]);
+
+  async function toggleNotifications() {
+    setPushProblem("");
+    const was = notifications;
+    setNotifications("working");
+    try {
+      setNotifications(was === "on" ? await turnOffPush() : await turnOnPush());
+    } catch (error) {
+      setNotifications(was);
+      setPushProblem(error.message);
+    }
+  }
 
   function go(id) {
     setScreen(id);
@@ -141,6 +177,16 @@ export default function App() {
                 {id === "approvals" && waiting > 0 && <span className="badge inline">{waiting}</span>}
               </button>
             ))}
+            <button
+              className={notifications === "on" ? "menu-notify on" : "menu-notify"}
+              onClick={toggleNotifications}
+              disabled={notifications === "unsupported" || notifications === "blocked" || notifications === "working"}
+              aria-pressed={notifications === "on"}
+            >
+              <BellIcon />
+              <span>{PUSH_LABELS[notifications]}</span>
+            </button>
+            {pushProblem && <p className="menu-problem">{pushProblem}</p>}
             <button className="menu-signout" onClick={signOut}>
               <span>Sign out</span>
             </button>

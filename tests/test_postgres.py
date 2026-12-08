@@ -338,3 +338,23 @@ class LangGraphOnPostgres(unittest.TestCase):
         with graph.postgres_checkpointer(URL) as saver:
             fresh = graph.build(FakeModel([]), tz, now, checkpointer=saver)
             self.assertEqual(graph.decide({"graph": fresh, "thread": paused["thread"]}, approve=True), "Added to your calendar.")
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class PushSubscriptionsOnPostgres(unittest.TestCase):
+    def test_a_phone_is_kept_once_and_survives_a_restart(self):
+        from backend.core.push import MAX_SUBSCRIPTIONS, PostgresSubscriptions
+
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS push_subscriptions")
+        saved = PostgresSubscriptions(URL)
+        saved.add("https://web.push.apple.com/a", "p1", "a1")
+        saved.add("https://web.push.apple.com/a", "p2", "a2")
+
+        [phone] = PostgresSubscriptions(URL).list()
+        self.assertEqual((phone["p256dh"], phone["auth"]), ("p2", "a2"))
+        for number in range(MAX_SUBSCRIPTIONS + 2):
+            saved.add(f"https://web.push.apple.com/{number}", "p", "a")
+        self.assertEqual(len(saved.list()), MAX_SUBSCRIPTIONS)
+        saved.remove("https://web.push.apple.com/0")
+        self.assertNotIn("https://web.push.apple.com/0", [item["endpoint"] for item in saved.list()])

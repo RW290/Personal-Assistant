@@ -8,10 +8,10 @@ from zoneinfo import ZoneInfo
 import agent
 import calendar_tool
 import calendar_write_tool
-import fake_calendar
 from action_log import ActionLog
 from approvals import ApprovalQueue
 from errors import ToolError
+from tests import fake_calendar
 from tests.fake_model import FakeModel, answer, cut_off_tool_call, tool_call
 
 NEW_YORK = ZoneInfo("America/New_York")
@@ -285,7 +285,7 @@ class TheActionLog(unittest.TestCase):
         whole_week, one_day, bad_arguments, unknown = actions.list()
         self.assertEqual(one_day["what"], "Looked at your calendar for Fri, Mar 6")
         self.assertEqual(whole_week["what"], "Looked at your calendar from Mon, Mar 9 to Sun, Mar 15")
-        self.assertEqual(one_day["service"], "Practice calendar (made-up events)")
+        self.assertEqual(one_day["service"], "Google Calendar")
         self.assertEqual(one_day["problem"], "")
         self.assertEqual(bad_arguments["what"], "Look at your calendar")
         self.assertEqual(bad_arguments["problem"], "It filled in the details wrongly, and was told how to fix them.")
@@ -379,7 +379,7 @@ class AWriteWaitsForApproval(unittest.TestCase):
         (item,) = self.queue.list()
         self.assertEqual(item.status, "pending")
         self.assertEqual(item.summary, DINNER_SUMMARY)
-        self.assertEqual(item.service, "Practice calendar (made-up events)")
+        self.assertEqual(item.service, "Google Calendar")
         self.assertEqual(item.reason, DINNER_CALL["reason"])
         self.assertEqual(item.tool, "calendar_add_event")
         self.assertEqual(
@@ -426,7 +426,7 @@ class AWriteWaitsForApproval(unittest.TestCase):
         self.assertEqual(entry["ok"], True)
         self.assertEqual(entry["note"], "waiting for my approval")
         self.assertEqual(entry["what"], DINNER_SUMMARY)
-        self.assertEqual(entry["service"], "Practice calendar (made-up events)")
+        self.assertEqual(entry["service"], "Google Calendar")
 
     def test_a_start_time_that_has_passed_goes_back_to_claude_and_nothing_is_queued(self):
         yesterday = {**DINNER_CALL, "date": "2026-03-03"}
@@ -485,7 +485,7 @@ class RunningAnApprovedWrite(unittest.TestCase):
         ran, queued = self.actions.list()
         self.assertEqual(ran["note"], "ran after I approved it")
         self.assertEqual(ran["what"], DINNER_SUMMARY)
-        self.assertEqual(ran["service"], "Practice calendar (made-up events)")
+        self.assertEqual(ran["service"], "Google Calendar")
         self.assertEqual(ran["problem"], "")
         self.assertEqual(ran["request_id"], queued["request_id"])
         self.assertEqual(ran["arguments"], self.item.arguments)
@@ -494,7 +494,7 @@ class RunningAnApprovedWrite(unittest.TestCase):
         def refuse(*args):
             raise ToolError("Couldn't reach Google Calendar, so the event may not have been added.")
 
-        swap = mock.patch.dict(calendar_write_tool.SOURCES, {"fake": refuse})
+        swap = mock.patch.object(fake_calendar, "add_event", refuse)
         swap.start()
         self.addCleanup(swap.stop)
 

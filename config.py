@@ -19,14 +19,11 @@ ANTHROPIC_API_KEY = _required("ANTHROPIC_API_KEY")
 ELEVENLABS_API_KEY = _required("ELEVENLABS_API_KEY")
 
 AGENT_MODEL = "claude-haiku-5-5"
-CALENDAR_SOURCE = os.environ.get("CALENDAR_SOURCE", "").strip().lower() or "fake"
 VOICE_MODE = os.environ.get("VOICE_MODE", "").strip().lower() or "task"
 if VOICE_MODE not in ("task", "agent"):
     raise RuntimeError("VOICE_MODE must be task or agent")
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 
-GOOGLE_CLIENT_ID = GOOGLE_CLIENT_SECRET = GOOGLE_REFRESH_TOKEN = ""
-if CALENDAR_SOURCE == "google":
-    GOOGLE_CLIENT_ID = _required("GOOGLE_CLIENT_ID")
-    GOOGLE_CLIENT_SECRET = _required("GOOGLE_CLIENT_SECRET")
-    GOOGLE_REFRESH_TOKEN = _required("GOOGLE_REFRESH_TOKEN")
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "").strip()

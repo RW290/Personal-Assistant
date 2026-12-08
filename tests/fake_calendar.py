@@ -1,4 +1,4 @@
-"""A made-up calendar for demos. Every event and person is invented; never put real data here (the repo is public)."""
+"""A made-up calendar that stands in for Google Calendar in tests and demos. Every event and person is invented."""
 import datetime as dt
 from zoneinfo import ZoneInfo
 

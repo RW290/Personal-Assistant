@@ -5,9 +5,9 @@ import unittest
 from zoneinfo import ZoneInfo
 
 import calendar_tool
-import fake_calendar
 from calendar_tool import CALENDAR_LIST_EVENTS, ListEventsInput
 from calendar_write_tool import CALENDAR_ADD_EVENT, AddEventInput
+from tests import fake_calendar
 
 NEW_YORK = ZoneInfo("America/New_York")
 FRIDAY = 4  # Monday is 0

@@ -9,12 +9,12 @@ from fastapi.testclient import TestClient
 import agent
 import approvals
 import db
-import fake_calendar
 import main
 import webapp
 from action_log import ActionLog, PostgresActionLog
 from approvals import AlreadyDecided, NotFound, PostgresApprovalQueue
 from config import ASSISTANT_TOKEN
+from tests import fake_calendar
 from tests.fake_model import FakeModel, tool_call
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -26,7 +26,7 @@ NOON = dt.datetime(2026, 3, 4, 12, 0, tzinfo=dt.timezone.utc)
 def add(queue, summary: str = "Add “Lunch with Theo Lindqvist” to your calendar"):
     return queue.add(
         summary=summary,
-        service="Practice calendar (made-up events)",
+        service="Google Calendar",
         reason="A made-up reason.",
         tool="calendar_add_event",
         arguments={"title": "Lunch with Theo Lindqvist", "duration_minutes": 60},
@@ -47,7 +47,7 @@ def log_a_call(log, tool: str, now: dt.datetime) -> None:
         error="tool_error",
         duration_ms=12,
         what="Looked at your calendar for Fri, Mar 6",
-        service="Practice calendar (made-up events)",
+        service="Google Calendar",
         problem="A made-up problem.",
         now=now,
     )

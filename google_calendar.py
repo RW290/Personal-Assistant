@@ -11,11 +11,20 @@ from errors import ToolError
 EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 PAGE_SIZE = 250
 
+NOT_CONNECTED = (
+    "Google Calendar isn't connected: the server has no Google sign-in yet. Calling the tool again won't "
+    "help: tell the user to run scripts/google_signin.py and save the three Google values."
+)
+
+
+def access_token() -> str:
+    if not (config.GOOGLE_CLIENT_ID and config.GOOGLE_CLIENT_SECRET and config.GOOGLE_REFRESH_TOKEN):
+        raise ToolError(NOT_CONNECTED)
+    return google_auth.access_token(config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET, config.GOOGLE_REFRESH_TOKEN)
+
 
 def list_events(start_date: dt.date, end_date: dt.date, local_tz: ZoneInfo, today: dt.date) -> list[dict]:
-    token = google_auth.access_token(
-        config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET, config.GOOGLE_REFRESH_TOKEN
-    )
+    token = access_token()
     first_moment = dt.datetime.combine(start_date, dt.time.min, tzinfo=local_tz)
     after_last_day = dt.datetime.combine(end_date + dt.timedelta(days=1), dt.time.min, tzinfo=local_tz)
     try:
@@ -55,9 +64,7 @@ def list_events(start_date: dt.date, end_date: dt.date, local_tz: ZoneInfo, toda
 
 
 def add_event(title: str, start: dt.datetime, end: dt.datetime, time_zone: str) -> dict:
-    token = google_auth.access_token(
-        config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET, config.GOOGLE_REFRESH_TOKEN
-    )
+    token = access_token()
     try:
         response = google_auth.http.post(
             EVENTS_URL,

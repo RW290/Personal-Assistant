@@ -9,7 +9,7 @@ from backend.core import agent
 from backend.core.action_log import ActionLog
 from backend.core.approvals import ApprovalQueue
 from backend.core.errors import ToolError
-from backend.tools import calendar_tool, calendar_write_tool, gmail_tool
+from backend.tools import calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool
 from tests import fake_calendar
 from tests.fake_model import FakeModel, answer, cut_off_tool_call, tool_call
 
@@ -66,6 +66,7 @@ class AnswersDirectly(unittest.TestCase):
             [
                 calendar_tool.CALENDAR_LIST_EVENTS["definition"],
                 calendar_write_tool.CALENDAR_ADD_EVENT["definition"],
+                calendar_change_tool.CALENDAR_CHANGE_EVENT["definition"],
                 gmail_tool.GMAIL_SEARCH["definition"],
             ],
         )

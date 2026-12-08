@@ -17,12 +17,14 @@ class FakeGoogle:
         emails: list | None = None,
         more_emails: bool = False,
         gmail_reply=None,
+        one_reply=None,
     ):
         self.events = events or []
         self.emails = emails or []
         self.more_emails = more_emails
         self.gmail_reply = gmail_reply
         self.add_reply = add_reply
+        self.one_reply = one_reply
         self.token_reply = token_reply
         self.events_reply = events_reply
         self.requests = []
@@ -34,9 +36,20 @@ class FakeGoogle:
             return self.token_reply or self.access_for(request)
         if request.url.host == "gmail.googleapis.com":
             return self.gmail_reply or self.gmail(request)
+        if not request.url.path.endswith("/events"):
+            return self.one_reply or self.one_event(request)
         if request.method == "POST":
             return self.add_reply or httpx.Response(200, json={"id": "made-up-new-id"})
         return self.events_reply or httpx.Response(200, json={"items": self.events})
+
+    def one_event(self, request: httpx.Request) -> httpx.Response:
+        event_id = request.url.path.rsplit("/", 1)[-1]
+        found = [event for event in self.events if event["id"] == event_id]
+        if not found:
+            return httpx.Response(404, json={"error": {"code": 404, "message": "Not Found"}})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(200, json=found[0])
 
     def access_for(self, request: httpx.Request) -> httpx.Response:
         # The work account keeps the old made-up token; any other refresh token gets one named after it.

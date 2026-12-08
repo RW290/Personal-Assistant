@@ -252,7 +252,7 @@ class ThroughTheAgentLoop(unittest.TestCase):
         self.assertEqual(result["waiting"], [])
         names = [tool["definition"]["name"] for tool in agent.TOOLS]
         self.assertEqual([name for name in names if "send" in name or "forward" in name or "draft" in name], [])
-        self.assertEqual([tool["definition"]["name"] for tool in agent.TOOLS if tool["is_write"]], ["calendar_add_event"])
+        self.assertEqual([tool["definition"]["name"] for tool in agent.TOOLS if tool["is_write"]], ["calendar_add_event", "calendar_change_event"])
 
     def test_an_email_that_is_too_old_goes_back_as_an_error_with_none_of_its_text(self):
         model = FakeModel([tool_call("gmail_search", a_read("a1f0c6", "shopping")), answer("I can only look at the last week.")])

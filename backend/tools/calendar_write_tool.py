@@ -77,15 +77,20 @@ INPUT_EXAMPLES = [
 ]
 
 
+def zone_for(name: str | None, local_tz: ZoneInfo) -> ZoneInfo:
+    if not name:
+        return local_tz
+    zone = get_timezone(name)
+    if zone is None:
+        raise ToolError(
+            f"{name} is not a time zone name. Use an IANA name such as America/Los_Angeles, "
+            "or null for the user's own time zone, and call the tool again."
+        )
+    return zone
+
+
 def prepare(arguments: AddEventInput, local_tz: ZoneInfo, now: dt.datetime) -> dict:
-    zone = local_tz
-    if arguments.time_zone:
-        zone = get_timezone(arguments.time_zone)
-        if zone is None:
-            raise ToolError(
-                f"{arguments.time_zone} is not a time zone name. Use an IANA name such as America/Los_Angeles, "
-                "or null for the user's own time zone, and call the tool again."
-            )
+    zone = zone_for(arguments.time_zone, local_tz)
     start = dt.datetime.combine(arguments.date, arguments.start_time.replace(tzinfo=None), tzinfo=zone)
     if start < now:
         raise ToolError(
@@ -101,13 +106,14 @@ def clock(moment: dt.datetime) -> str:
     return f"{moment.hour % 12 or 12}:{moment:%M %p}"
 
 
-def summarize(event: dict) -> str:
-    start, end = dt.datetime.fromisoformat(event["start"]), dt.datetime.fromisoformat(event["end"])
+def span(start: str, end: str) -> str:
+    start, end = dt.datetime.fromisoformat(start), dt.datetime.fromisoformat(end)
     until = clock(end) if end.date() == start.date() else f"{end:%a, %b} {end.day}, {clock(end)}"
-    return (
-        f"Add “{event['title']}” to your calendar on {start:%a, %b} {start.day}, "
-        f"{clock(start)} to {until} ({event['time_zone']})"
-    )
+    return f"{start:%a, %b} {start.day}, {clock(start)} to {until}"
+
+
+def summarize(event: dict) -> str:
+    return f"Add “{event['title']}” to your calendar on {span(event['start'], event['end'])} ({event['time_zone']})"
 
 
 def add_event(event: dict) -> str:

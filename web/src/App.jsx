@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import Activity from "./Activity.jsx";
 import Approvals from "./Approvals.jsx";
 import Ask from "./Ask.jsx";
+import { LoadingState } from "./Loading.jsx";
 import SignIn from "./SignIn.jsx";
 
 function ApprovalsIcon() {
@@ -55,7 +56,13 @@ export default function App() {
     signedOut();
   }
 
-  if (signedIn === null) return <main className="center muted">Loading…</main>;
+  if (signedIn === null) {
+    return (
+      <main className="center">
+        <LoadingState label="Loading…" />
+      </main>
+    );
+  }
   if (!signedIn) return <SignIn onSignedIn={() => setSignedIn(true)} />;
 
   return (

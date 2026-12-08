@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "./api.js";
+import { Spinner } from "./Loading.jsx";
 
 export default function SignIn({ onSignedIn }) {
   const [token, setToken] = useState("");
@@ -49,7 +50,10 @@ export default function SignIn({ onSignedIn }) {
         </label>
 
         <button className="primary" disabled={busy || !token}>
-          {busy ? "Signing in…" : "Sign in"}
+          <span className="btn-content">
+            {busy && <Spinner size={15} />}
+            <span>{busy ? "Signing in…" : "Sign in"}</span>
+          </span>
         </button>
 
         {error && <p className="error-banner">{error}</p>}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, SignedOutError } from "./api.js";
+import { LoadingState, ProgressBar, Spinner } from "./Loading.jsx";
 import { when } from "./when.js";
 
 const AFTER_A_TAP = {
@@ -50,15 +51,19 @@ function Entry({ entry }) {
 
 export default function Activity({ onSignedOut }) {
   const [entries, setEntries] = useState(null); // null while loading
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     setError("");
+    setRefreshing(true);
     try {
       setEntries(await api.actions());
     } catch (e) {
       if (e instanceof SignedOutError) onSignedOut();
       else setError(e.message);
+    } finally {
+      setRefreshing(false);
     }
   }, [onSignedOut]);
 
@@ -70,7 +75,12 @@ export default function Activity({ onSignedOut }) {
     <>
       <p className="lead">Everything the assistant did in the last 7 days, newest first.</p>
       {error && <p className="error-banner">{error}</p>}
-      {entries === null && <p className="loading-state">Loading…</p>}
+      {entries === null && (
+        <div className="card progress-card">
+          <ProgressBar />
+          <LoadingState label="Loading…" />
+        </div>
+      )}
       {entries?.length === 0 && (
         <div className="card empty-card">
           <p>Nothing yet.</p>
@@ -79,8 +89,11 @@ export default function Activity({ onSignedOut }) {
       {entries?.map((entry, index) => (
         <Entry key={`${entry.time}-${index}`} entry={entry} />
       ))}
-      <button className="ghost-btn refresh" onClick={load}>
-        Refresh
+      <button className="ghost-btn refresh" disabled={refreshing} onClick={load}>
+        <span className="btn-content">
+          {refreshing && entries !== null && <Spinner size={14} />}
+          <span>{refreshing && entries !== null ? "Refreshing…" : "Refresh"}</span>
+        </span>
       </button>
     </>
   );

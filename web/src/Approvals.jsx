@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, SignedOutError } from "./api.js";
 import ApprovalCard from "./ApprovalCard.jsx";
+import { LoadingState, ProgressBar, Spinner } from "./Loading.jsx";
 
 export default function Approvals({ onSignedOut }) {
   const [tab, setTab] = useState("pending"); // "pending" or "history"
   const [items, setItems] = useState(null); // null while loading
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
   const handleError = useCallback(
@@ -14,6 +16,7 @@ export default function Approvals({ onSignedOut }) {
 
   const load = useCallback(async () => {
     setError("");
+    setRefreshing(true);
     try {
       if (tab === "pending") {
         setItems(await api.approvals("pending"));
@@ -22,6 +25,8 @@ export default function Approvals({ onSignedOut }) {
       }
     } catch (e) {
       handleError(e);
+    } finally {
+      setRefreshing(false);
     }
   }, [tab, handleError]);
 
@@ -57,7 +62,12 @@ export default function Approvals({ onSignedOut }) {
       </nav>
 
       {error && <p className="error-banner">{error}</p>}
-      {items === null && <p className="loading-state">Loading…</p>}
+      {items === null && (
+        <div className="card progress-card">
+          <ProgressBar />
+          <LoadingState label="Loading…" />
+        </div>
+      )}
       {items?.length === 0 && (
         <div className="card empty-card">
           <div className="empty-icon" aria-hidden="true">
@@ -72,8 +82,11 @@ export default function Approvals({ onSignedOut }) {
         <ApprovalCard key={item.id} item={item} onDecide={decide} />
       ))}
 
-      <button className="ghost-btn refresh" onClick={load}>
-        Refresh
+      <button className="ghost-btn refresh" disabled={refreshing} onClick={load}>
+        <span className="btn-content">
+          {refreshing && items !== null && <Spinner size={14} />}
+          <span>{refreshing && items !== null ? "Refreshing…" : "Refresh"}</span>
+        </span>
       </button>
     </>
   );

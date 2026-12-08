@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Spinner } from "./Loading.jsx";
 import { when } from "./when.js";
 
 const STATUS_WORDS = {
@@ -10,12 +11,12 @@ const STATUS_WORDS = {
 };
 
 export default function ApprovalCard({ item, onDecide }) {
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState(null); // "approve" | "reject" | null
 
   async function decide(approve) {
-    setBusy(true);
+    setBusyAction(approve ? "approve" : "reject");
     await onDecide(item, approve);
-    setBusy(false);
+    setBusyAction(null);
   }
 
   return (
@@ -44,11 +45,17 @@ export default function ApprovalCard({ item, onDecide }) {
 
       {item.status === "pending" && (
         <div className="actions">
-          <button className="secondary" disabled={busy} onClick={() => decide(false)}>
-            Reject
+          <button className="secondary" disabled={busyAction !== null} onClick={() => decide(false)}>
+            <span className="btn-content">
+              {busyAction === "reject" && <Spinner size={15} />}
+              <span>{busyAction === "reject" ? "Rejecting…" : "Reject"}</span>
+            </span>
           </button>
-          <button className="primary" disabled={busy} onClick={() => decide(true)}>
-            Approve
+          <button className="primary" disabled={busyAction !== null} onClick={() => decide(true)}>
+            <span className="btn-content">
+              {busyAction === "approve" && <Spinner size={15} />}
+              <span>{busyAction === "approve" ? "Approving…" : "Approve"}</span>
+            </span>
           </button>
         </div>
       )}

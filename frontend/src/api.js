@@ -25,13 +25,31 @@ export const api = {
   approve: (id) => post(`/api/approvals/${id}/approve`),
   reject: (id) => post(`/api/approvals/${id}/reject`),
   actions: () => request("/api/actions"),
-  ask: (text, place) =>
-    post("/ask", { text, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...place }),
+  ask: (text, place, progressId) =>
+    post("/ask", {
+      text,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      progress_id: progressId,
+      ...place,
+    }),
+  progress: (progressId) => request(`/api/progress/${progressId}`),
   transcribe: (recording, name) => {
     const form = new FormData();
     form.append("file", recording, name);
     return request("/transcribe", { method: "POST", body: form });
   },
+  memories: () => request("/api/memories"),
+  pinMemory: (id, pinned) => post(`/api/memories/${id}/pin`, { pinned }),
+  forgetMemory: (id) => post(`/api/memories/${id}/forget`),
+  people: () => request("/api/people"),
+  forgetPerson: (id) => post(`/api/people/${id}/forget`),
+  forgetLink: (id) => post(`/api/people/links/${id}/forget`),
+  forgetNote: (id) => post(`/api/people/notes/${id}/forget`),
+  vault: () => request("/api/vault"),
+  vaultSetup: (body) => post("/api/vault/setup", body),
+  vaultUnlock: (body) => post("/api/vault/unlock", body),
+  vaultLock: () => post("/api/vault/lock"),
+  vaultMinutes: (minutes) => post("/api/vault/minutes", { minutes }),
   conversation: () => request("/api/conversation"),
   newConversation: () => post("/api/conversation/clear"),
 };

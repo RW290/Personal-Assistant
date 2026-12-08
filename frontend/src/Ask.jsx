@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, SignedOutError } from "./api.js";
 import Cards from "./Cards.jsx";
-import { ProgressBar, Spinner } from "./Loading.jsx";
+import { PlayfulProgress, Spinner } from "./Loading.jsx";
 
 export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
   const [text, setText] = useState("");
@@ -9,6 +9,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
   const [error, setError] = useState("");
   const [recording, setRecording] = useState(false);
   const [writing, setWriting] = useState(false);
+  const [step, setStep] = useState(null);
   const place = useRef(null);
   const recorder = useRef(null);
   const open = useRef(true);
@@ -98,8 +99,17 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
     if (!asked) return;
     setBusy(true);
     setError("");
+    setStep(null);
+    const progressId = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    // Asks the server what it is doing every so often; if it can't tell, the playful words carry on alone.
+    const watcher = setInterval(() => {
+      api
+        .progress(progressId)
+        .then((body) => open.current && body.step && setStep(body.step))
+        .catch(() => {});
+    }, 700);
     try {
-      const body = await api.ask(asked, place.current);
+      const body = await api.ask(asked, place.current, progressId);
       setTurns((shown) => [
         ...shown,
         {
@@ -116,7 +126,9 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
       if (e instanceof SignedOutError) onSignedOut();
       else setError(e.message);
     } finally {
+      clearInterval(watcher);
       setBusy(false);
+      setStep(null);
     }
   }
 
@@ -159,7 +171,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
 
       {busy && (
         <div className="card progress-card">
-          <ProgressBar label="Working on your request…" />
+          <PlayfulProgress step={step} />
         </div>
       )}
 

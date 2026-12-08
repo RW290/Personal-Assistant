@@ -11,7 +11,7 @@ from backend.core.approvals import ApprovalQueue
 from backend.core.errors import ToolError
 from backend.tools import (
     calendar_change_tool, calendar_tool, calendar_write_tool, commitments_tool, gmail_draft_tool, gmail_tool,
-    memory_tool, messages_draft_tool, people_tool, tasks_tool, weather_tool,
+    memory_tool, messages_draft_tool, people_tool, records_tool, tasks_tool, weather_tool,
 )
 from tests import fake_calendar
 from tests.fake_model import FakeModel, answer, cut_off_tool_call, tool_call
@@ -79,6 +79,8 @@ class AnswersDirectly(unittest.TestCase):
                 weather_tool.WEATHER_FORECAST["definition"],
                 tasks_tool.TASKS_LIST["definition"],
                 tasks_tool.TASKS_UPDATE["definition"],
+                records_tool.RECORDS_LIST["definition"],
+                records_tool.RECORDS_UPDATE["definition"],
             ],
         )
         self.assertEqual(sent["messages"], [{"role": "user", "content": "Hi"}])

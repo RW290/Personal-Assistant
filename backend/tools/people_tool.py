@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.core.errors import ToolError
 from backend.core.people import MAX_LINKS, MAX_NAME, MAX_NOTE, MAX_NOTES, MAX_PEOPLE, MAX_RELATION, people
+from backend.core.records import records
 from backend.core.vault import VaultError, vault
 
 NAME = "people_update"
@@ -105,6 +106,8 @@ def prepare(arguments: PeopleInput, local_tz: ZoneInfo, now: dt.datetime) -> dic
     if arguments.action == "change":
         return {"action": "change", "person_id": person["id"], "was": person["name"], "name": name, "relation": relation}
     if arguments.action == "forget":
+        if records.totals().get(person["id"]):
+            raise ToolError(f"{person['name']} still has open debts in the ledger. Tell the user to settle them first.")
         return {"action": "forget", "person_id": person["id"], "name": person["name"]}
     if arguments.action == "note":
         if not vault.can_seal():

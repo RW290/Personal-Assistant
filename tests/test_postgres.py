@@ -14,8 +14,9 @@ from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import PostgresConversation
 from backend.core.memory import PostgresMemory
 from backend.core.people import PostgresPeople
+from backend.core.records import PostgresRecords
 from backend.core.replies import PostgresReplies
-from tests import fake_calendar, test_conversation, test_memory, test_people
+from tests import fake_calendar, test_conversation, test_memory, test_people, test_records
 from tests.fake_model import FakeModel, tool_call
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -398,3 +399,11 @@ class PeopleVectorsOnPostgres(OnPostgres):
         self.assertEqual(self.store.list_notes()[0]["embedding"], [1.0, 0.0])
         self.store.change(maya["id"], "Maya Okafor", "my older sister")
         self.assertIsNone(self.store.get(maya["id"])["embedding"])
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class TheRecordsOnPostgres(test_records.TheStore, unittest.TestCase):
+    def new_store(self):
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS items, ledger")
+        return PostgresRecords(URL)

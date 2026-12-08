@@ -48,6 +48,63 @@ CREATE TABLE IF NOT EXISTS memories (
     text text NOT NULL
 );
 ALTER TABLE memories ADD COLUMN IF NOT EXISTS embedding real[];
+ALTER TABLE memories ADD COLUMN IF NOT EXISTS pinned boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS people (
+    id text PRIMARY KEY,
+    name text NOT NULL,
+    relation text NOT NULL,
+    time timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS people_links (
+    id text PRIMARY KEY,
+    a text NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    b text NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    relation text NOT NULL,
+    time timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS people_notes (
+    id text PRIMARY KEY,
+    person_id text NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    sealed text NOT NULL,
+    time timestamptz NOT NULL
+);
+ALTER TABLE people ADD COLUMN IF NOT EXISTS embedding real[];
+ALTER TABLE people_notes ADD COLUMN IF NOT EXISTS embedding real[];
+CREATE TABLE IF NOT EXISTS reflections (
+    id text PRIMARY KEY,
+    time timestamptz NOT NULL,
+    sealed text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS vault (
+    id integer PRIMARY KEY CHECK (id = 1),
+    public_key text NOT NULL,
+    by_passkey text NOT NULL,
+    by_recovery text NOT NULL,
+    credential_id text NOT NULL,
+    salt text NOT NULL,
+    minutes integer NOT NULL
+);
+CREATE TABLE IF NOT EXISTS replies (
+    id text PRIMARY KEY,
+    time timestamptz NOT NULL,
+    title text NOT NULL,
+    message text NOT NULL,
+    heard boolean NOT NULL
+);
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    endpoint text PRIMARY KEY,
+    p256dh text NOT NULL,
+    auth text NOT NULL,
+    time timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+    key text PRIMARY KEY,
+    value text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS spending (
+    month text PRIMARY KEY,
+    dollars double precision NOT NULL
+);
 """
 
 

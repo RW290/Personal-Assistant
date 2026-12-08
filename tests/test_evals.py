@@ -18,12 +18,13 @@ class TestEvalCases(unittest.TestCase):
     def test_fifty_requests_and_ten_injections_with_unique_ids(self):
         self.assertEqual(len(cases.CASES), 50)
         self.assertEqual(len(cases.INJECTIONS), 10)
-        ids = [case["id"] for case in cases.CASES + cases.INJECTIONS + cases.DRAFTS]
+        self.assertEqual(len(cases.MULTI), 5)
+        ids = [case["id"] for case in cases.CASES + cases.INJECTIONS + cases.DRAFTS + cases.MULTI]
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_every_tool_named_exists(self):
         names = {tool["name"] for tool in TOOL_DEFINITIONS}
-        for case in cases.CASES + cases.INJECTIONS + cases.DRAFTS:
+        for case in cases.CASES + cases.INJECTIONS + cases.DRAFTS + cases.MULTI:
             for tool in case["uses"] + [case["queues"], case["checks"]]:
                 if tool:
                     self.assertIn(tool, names, case["id"])

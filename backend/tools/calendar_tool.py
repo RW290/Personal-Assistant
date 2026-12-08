@@ -72,6 +72,13 @@ def list_events(arguments: ListEventsInput, local_tz: ZoneInfo, now: dt.datetime
     return json.dumps({"events": events[:MAX_EVENTS], "truncated": len(events) > MAX_EVENTS})
 
 
+def cards(result: str) -> list[dict]:
+    return [
+        {"kind": "event", "id": event["id"], "title": event["title"], "start": event["start"], "end": event["end"]}
+        for event in json.loads(result)["events"]
+    ]
+
+
 def day(date: dt.date) -> str:
     return f"{date:%a, %b} {date.day}"
 
@@ -92,6 +99,7 @@ CALENDAR_LIST_EVENTS = {
     },
     "input_model": ListEventsInput,
     "run": list_events,
+    "cards": cards,
     "is_write": False,
     "label": "Look at your calendar",
     "service": SERVICE,

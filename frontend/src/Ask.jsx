@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, SignedOutError } from "./api.js";
+import Cards from "./Cards.jsx";
 import { ProgressBar, Spinner } from "./Loading.jsx";
 
 export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
@@ -37,7 +38,14 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
       const body = await api.ask(asked);
       setTurns((shown) => [
         ...shown,
-        { id: body.id, asked, title: body.title, message: body.message, waiting: body.waiting ?? [] },
+        {
+          id: body.id,
+          asked,
+          title: body.title,
+          message: body.message,
+          waiting: body.waiting ?? [],
+          cards: body.cards ?? [],
+        },
       ]);
       setText("");
     } catch (e) {
@@ -79,7 +87,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
 
       {turns.length > 0 && (
         <div className="conversation-bar">
-          <p className="muted">Your next request continues this conversation, typed or spoken.</p>
+          <p className="muted">Your next request continues this conversation.</p>
           <button className="ghost-btn" disabled={busy} onClick={startOver}>
             New conversation
           </button>
@@ -91,6 +99,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
           <p className="meta">You asked: “{turn.asked}”</p>
           <h2>{turn.title}</h2>
           <p className="answer">{turn.message}</p>
+          {turn.cards?.length > 0 && <Cards cards={turn.cards} />}
           {turn.waiting.length > 0 && (
             <div className="reply-actions">
               <button className="primary" onClick={onReview}>

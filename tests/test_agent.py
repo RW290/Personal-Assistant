@@ -9,7 +9,7 @@ from backend.core import agent
 from backend.core.action_log import ActionLog
 from backend.core.approvals import ApprovalQueue
 from backend.core.errors import ToolError
-from backend.tools import calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool
+from backend.tools import calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool, memory_tool
 from tests import fake_calendar
 from tests.fake_model import FakeModel, answer, cut_off_tool_call, tool_call
 
@@ -68,15 +68,17 @@ class AnswersDirectly(unittest.TestCase):
                 calendar_write_tool.CALENDAR_ADD_EVENT["definition"],
                 calendar_change_tool.CALENDAR_CHANGE_EVENT["definition"],
                 gmail_tool.GMAIL_SEARCH["definition"],
+                memory_tool.MEMORY_UPDATE["definition"],
             ],
         )
         self.assertEqual(sent["messages"], [{"role": "user", "content": "Hi"}])
-        fixed, dates = sent["system"]
+        fixed, dates, remembered = sent["system"]
         self.assertEqual(fixed["cache_control"], {"type": "ephemeral"})
         self.assertNotIn("2026", fixed["text"])
         self.assertIn("America/New_York", dates["text"])
         self.assertIn("Wednesday 2026-03-04, 14:30", dates["text"])
         self.assertIn(f"- Friday: {FRIDAY}", dates["text"])
+        self.assertEqual(remembered["text"], "They have not asked you to remember anything yet.")
 
 
 class AFollowUp(unittest.TestCase):

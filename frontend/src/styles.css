@@ -1009,3 +1009,8 @@ button.small {
   flex: 1;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+
+.secondary.talking {
+  border-color: var(--accent, #6b5bd6);
+  color: var(--accent, #6b5bd6);
+}

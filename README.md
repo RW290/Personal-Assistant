@@ -20,12 +20,12 @@
 - **Commitments and reminders**: notices things I said I'd do and reminds me.
 - **Morning briefing**: a short summary when I ask for it: the weather where I am, today's calendar and, later, open commitments.
 
-I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, remembering what I tell it, and a briefing with the weather and today's calendar are built; the rest is on the way.
+I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, drafting an email or a text for me to send, keeping my to-do lists, remembering what I tell it and who the people in my life are, finding what I said I'd do in email I sent, a briefing with the weather, today's calendar and those promises, and typed reflections kept encrypted with what's in them proposed for my tap are built; the rest is on the way.
 
 ## How I use it
 
 - **The Action button** is for anything I can say in a breath: add a to-do, add or move an event, ask what's on Friday, remember something. The answer comes back as a notification.
-- **The web app** sits on my iPhone's home screen. It is where I approve or reject every change with a tap, type or speak a request, and see what the assistant did and why.
+- **The web app** sits on my iPhone's home screen. It is where I approve or reject every change with a tap, type or speak a request, and see what the assistant did and why. "Brief me, out loud" reads the morning briefing to me. In Talk mode it speaks its answers back and listens for my next request, so a back-and-forth needs no typing. The Memory screen can also show everything it knows as a 3D graph to explore.
 
 ## It never acts on its own
 
@@ -38,7 +38,7 @@ The full rules are in [RULES.md](RULES.md).
 
 ## How it's built
 
-The core is my own agent loop on Claude's Messages API, with no agent framework: tool calling, an approval queue and an action log, written with Claude Code and reviewed by me line by line. Later the same agent is rebuilt in LangGraph and compared with mine on the same evals.
+The core is my own agent loop on Claude's Messages API, with no agent framework: tool calling, an approval queue and an action log, written with Claude Code and reviewed by me line by line. The same agent is also rebuilt in LangGraph (`backend/langgraph_agent`), with approval as an interrupt, and compared with mine on the same evals (`python scripts/run_evals.py --loop both`).
 
 Python and FastAPI, a React web app, Postgres, ElevenLabs for speech, OpenAI embeddings for searching memory, hosted on Replit. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 
@@ -61,8 +61,10 @@ Keys never go in code. They live in `.env` on my Mac (ignored by git) and in Rep
 | Need | Start here |
 |---|---|
 | The rules: trust, privacy and how tools are built | [RULES.md](RULES.md) |
+| Set up your own copy, from fork to first spoken request | [docs/setup.md](docs/setup.md) |
 | Which keys it needs, and what each is for | [.env.example](.env.example) |
 | A demo on a made-up calendar and inbox | [scripts/demo_server.py](scripts/demo_server.py) |
+| The evals: 50 requests and 10 prompt-injection tests on made-up data | [scripts/run_evals.py](scripts/run_evals.py) |
 | Running it on Replit | [replit.md](replit.md) |
 | The privacy policy Google's sign-in screen links to | [docs/privacy.md](docs/privacy.md) |
 | How I work with Claude Code | [CLAUDE.md](CLAUDE.md) |

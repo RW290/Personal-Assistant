@@ -13,7 +13,9 @@ from backend.core.approvals import Approval, ApprovalQueue, approvals
 from backend.core.config import AGENT_MODEL, ANTHROPIC_API_KEY
 from backend.core.errors import ToolError
 from backend.core.recall import relevant
-from backend.tools import calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool, memory_tool, weather_tool
+from backend.tools import (
+    calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool, memory_tool, tasks_tool, weather_tool,
+)
 
 MAX_ROUNDS = 5
 MAX_EARLIER_TURNS = 6
@@ -34,6 +36,8 @@ TOOLS = [
     gmail_tool.GMAIL_SEARCH,
     memory_tool.MEMORY_UPDATE,
     weather_tool.WEATHER_FORECAST,
+    tasks_tool.TASKS_LIST,
+    tasks_tool.TASKS_UPDATE,
 ]
 TOOLS_BY_NAME = {tool["definition"]["name"]: tool for tool in TOOLS}
 TOOL_DEFINITIONS = [tool["definition"] for tool in TOOLS]
@@ -43,7 +47,7 @@ SYSTEM_PROMPT = """You are a personal assistant answering a request from the per
 work for. The request was typed, or transcribed from speech, so it may contain small \
 transcription mistakes: go by what they meant.
 
-Right now you can do six things besides answering. You can read their calendar with the \
+Right now you can do these things besides answering. You can read their calendar with the \
 calendar_list_events tool: for any question about their calendar or schedule, call it and \
 answer only from what it returns; never guess or answer from memory. You can search and read \
 their email from the last 7 days with the gmail_search tool: for any question about an email, \
@@ -54,9 +58,12 @@ find the event and its id. Nothing you propose happens until they approve it wit
 their app, so never say an event was added, changed or deleted. And when they ask you to \
 remember something about them, or to forget it, you can propose that with the memory_update \
 tool. It waits for their tap too, so never say something was saved or forgotten. You can \
-read the weather where they are with the weather_forecast tool. You cannot \
-change or delete anything else, you cannot write or draft an email yet, and you never send \
-anything. If they ask for that, say in one sentence that you can't do it yet.
+read the weather where they are with the weather_forecast tool. You can read their to-do \
+lists with the tasks_list tool, and propose adding a to-do, changing one or checking one off \
+with the tasks_update tool; that waits for their tap too, so never say a to-do was added, \
+changed or done. You cannot change or delete anything else, you cannot write or draft an \
+email yet, and you never send anything. If they ask for that, say in one sentence that you \
+can't do it yet.
 
 You are told what they have asked you to remember, each thing with its id and the day it was \
 saved. When there is a lot of it, you are told only the things closest to this request, and \
@@ -288,8 +295,10 @@ def run_agent(
     queue: ApprovalQueue | None = None,
     earlier: list[dict] | None = None,
     location: tuple | None = None,
+    on_step=None,
 ) -> dict:
     client = client or claude
+    on_step = on_step or (lambda step: None)
     now = now or dt.datetime.now(local_tz)
     actions = action_log if actions is None else actions
     queue = approvals if queue is None else queue
@@ -313,6 +322,7 @@ def run_agent(
     cards = []
 
     for round_number in range(1, MAX_ROUNDS + 1):
+        on_step("Thinking" if round_number == 1 else "Putting the answer together")
         response = ask_model(client, system, messages)
 
         if response.stop_reason == "refusal":
@@ -336,6 +346,7 @@ def run_agent(
         results = []
         waiting = []
         for call in calls:
+            on_step(TOOLS_BY_NAME.get(call.name, {}).get("doing", "Working on it"))
             started = time.monotonic()
             problem, content, write = run_tool(call, local_tz, now, location)
             duration_ms = round((time.monotonic() - started) * 1000)

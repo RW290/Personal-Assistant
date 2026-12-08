@@ -13,6 +13,7 @@ from backend.core.approvals import AlreadyDecided, NotFound, PostgresApprovalQue
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import PostgresConversation
 from backend.core.memory import PostgresMemory
+from backend.core.replies import PostgresReplies
 from tests import fake_calendar, test_conversation, test_memory
 from tests.fake_model import FakeModel, tool_call
 
@@ -56,7 +57,7 @@ def log_a_call(log, tool: str, now: dt.datetime) -> None:
 class OnPostgres(unittest.TestCase):
     def setUp(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories, replies")
         self.queue, self.log = PostgresApprovalQueue(URL), PostgresActionLog(URL)
 
 
@@ -193,7 +194,7 @@ class TheRoutesOnPostgres(OnPostgres):
 class TheConversationOnPostgres(test_conversation.TheStore):
     def new_store(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories, replies")
         return PostgresConversation(URL)
 
 
@@ -201,7 +202,7 @@ class TheConversationOnPostgres(test_conversation.TheStore):
 class TheMemoryOnPostgres(test_memory.TheStore):
     def new_store(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories, replies")
         return PostgresMemory(URL)
 
     def test_an_embedding_is_kept_next_to_its_memory_and_goes_when_the_memory_does(self):
@@ -228,3 +229,20 @@ class TheMemoryOnPostgres(test_memory.TheStore):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheRepliesOnPostgres(OnPostgres):
+    def test_a_reply_is_read_out_once_even_from_another_copy_of_the_server(self):
+        queue = PostgresReplies(URL)
+        queue.add("\u2713 Done", "first", NOON)
+        queue.add("\u2713 Done", "second", NOON + dt.timedelta(minutes=1))
+
+        self.assertEqual([reply["message"] for reply in PostgresReplies(URL).take_unheard(NOON)], ["first", "second"])
+        self.assertEqual(queue.take_unheard(NOON), [])
+        self.assertEqual([reply["message"] for reply in queue.list(NOON)], ["second", "first"])
+
+    def test_replies_older_than_a_week_are_dropped(self):
+        queue = PostgresReplies(URL)
+        queue.add("\u2713 Done", "old", NOON)
+
+        self.assertEqual(queue.list(NOON + dt.timedelta(days=7)), [])

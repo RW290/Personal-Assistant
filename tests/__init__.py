@@ -8,8 +8,9 @@ for name in ("DATABASE_URL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE
              "GOOGLE_SHOPPING_REFRESH_TOKEN"):
     os.environ[name] = ""
 
-from backend.tools import calendar_tool, gmail_tool
-from tests import fake_calendar, fake_gmail
+from backend.tools import calendar_tool, gmail_tool, weather_tool
+from tests import fake_calendar, fake_gmail, fake_weather
 
 calendar_tool.CALENDAR = fake_calendar
 gmail_tool.GMAIL = fake_gmail
+weather_tool.WEATHER = fake_weather

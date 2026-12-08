@@ -24,7 +24,8 @@ export const api = {
   approve: (id) => post(`/api/approvals/${id}/approve`),
   reject: (id) => post(`/api/approvals/${id}/reject`),
   actions: () => request("/api/actions"),
-  ask: (text) => post("/ask", { text, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+  ask: (text, place) =>
+    post("/ask", { text, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...place }),
   conversation: () => request("/api/conversation"),
   newConversation: () => post("/api/conversation/clear"),
 };

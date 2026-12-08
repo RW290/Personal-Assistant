@@ -101,6 +101,17 @@ def app_link(request: Request, result: dict) -> str | None:
     return f"{scheme}://{request.headers['host']}/app/?screen={screen}"
 
 
+def rough_place(latitude, longitude) -> tuple | None:
+    """Where the phone is, to one decimal place (about 7 miles): enough for the weather. Never logged or stored."""
+    try:
+        latitude, longitude = float(latitude), float(longitude)
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        return None
+    return round(latitude, 1), round(longitude, 1)
+
+
 def reply(request: Request, asked: str, result: dict) -> dict:
     turn = conversation.add(asked, result["answer"], answer_title(result), result["waiting"])
     return {
@@ -117,7 +128,13 @@ def reply(request: Request, asked: str, result: dict) -> dict:
 
 
 @app.post("/voice")
-def voice(request: Request, file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
+def voice(
+    request: Request,
+    file: UploadFile,
+    timezone: str = Form(DEFAULT_TIMEZONE),
+    latitude: str | None = Form(None),
+    longitude: str | None = Form(None),
+):
     local_tz = get_timezone(timezone)
     if local_tz is None:
         raise HTTPException(400, f"Unknown time zone {timezone!r}.")
@@ -137,7 +154,7 @@ def voice(request: Request, file: UploadFile, timezone: str = Form(DEFAULT_TIMEZ
     if VOICE_MODE == "agent":
         earlier = conversation.list()
         try:
-            result = run_agent(transcript, local_tz, earlier=earlier)
+            result = run_agent(transcript, local_tz, earlier=earlier, location=rough_place(latitude, longitude))
         except AgentError as e:
             log.error("voice: the agent failed: %s", e.kind)  # the code only: the message can hold content
             raise HTTPException(502, str(e))
@@ -168,6 +185,8 @@ def voice(request: Request, file: UploadFile, timezone: str = Form(DEFAULT_TIMEZ
 class Ask(BaseModel):
     text: str
     timezone: str = DEFAULT_TIMEZONE
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 @app.post("/ask")
@@ -183,7 +202,7 @@ def ask(request: Request, body: Ask):
 
     earlier = conversation.list()
     try:
-        result = run_agent(text, local_tz, earlier=earlier)
+        result = run_agent(text, local_tz, earlier=earlier, location=rough_place(body.latitude, body.longitude))
     except AgentError as e:
         log.error("ask failed: %s", e.kind)  # the code only: the message can hold content
         raise HTTPException(502, str(e))

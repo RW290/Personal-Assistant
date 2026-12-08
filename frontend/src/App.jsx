@@ -43,15 +43,23 @@ function MemoryIcon() {
 }
 
 const SCREENS = [
-  { id: "approvals", label: "Approvals", Icon: ApprovalsIcon },
   { id: "ask", label: "Ask", Icon: AskIcon },
+  { id: "approvals", label: "Approvals", Icon: ApprovalsIcon },
   { id: "activity", label: "Activity", Icon: ActivityIcon },
   { id: "memory", label: "Memory", Icon: MemoryIcon },
 ];
 
 function screenFromLink() {
   const asked = new URLSearchParams(window.location.search).get("screen");
-  return SCREENS.some((item) => item.id === asked) ? asked : "approvals";
+  return SCREENS.some((item) => item.id === asked) ? asked : "ask";
+}
+
+function MenuIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+      <path d="M4 7h16M4 12h16M4 17h10" />
+    </svg>
+  );
 }
 
 export default function App() {
@@ -59,7 +67,29 @@ export default function App() {
   const [signedIn, setSignedIn] = useState(null);
   const [screen, setScreen] = useState(screenFromLink);
   const [turns, setTurns] = useState([]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [waiting, setWaiting] = useState(0);
   const signedOut = useCallback(() => setSignedIn(false), []);
+
+  const countWaiting = useCallback(() => {
+    api
+      .approvals("pending")
+      .then((items) => setWaiting(items.length))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    countWaiting();
+    const whenShown = () => document.visibilityState === "visible" && countWaiting();
+    document.addEventListener("visibilitychange", whenShown);
+    return () => document.removeEventListener("visibilitychange", whenShown);
+  }, [signedIn, screen, countWaiting]);
+
+  function go(id) {
+    setScreen(id);
+    setMenuOpen(false);
+  }
 
   useEffect(() => {
     api
@@ -86,33 +116,52 @@ export default function App() {
   return (
     <div className="page">
       <header className="app-header">
+        <button className="icon-btn" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+          <MenuIcon />
+        </button>
         <h1 className="app-title">{SCREENS.find((item) => item.id === screen).label}</h1>
-        <div className="header-actions">
-          <button className="ghost-btn" onClick={signOut}>
-            Sign out
-          </button>
-        </div>
+        <button
+          className={screen === "approvals" ? "icon-btn active" : "icon-btn"}
+          aria-label={`Approvals, ${waiting} waiting`}
+          onClick={() => go(screen === "approvals" ? "ask" : "approvals")}
+        >
+          <ApprovalsIcon />
+          {waiting > 0 && <span className="badge">{waiting}</span>}
+        </button>
       </header>
 
+      {menuOpen && (
+        <>
+          <div className="menu-scrim" onClick={() => setMenuOpen(false)} />
+          <nav className="menu-sheet" aria-label="Menu">
+            {SCREENS.map(({ id, label, Icon }) => (
+              <button key={id} className={screen === id ? "active" : ""} onClick={() => go(id)}>
+                <Icon />
+                <span>{label}</span>
+                {id === "approvals" && waiting > 0 && <span className="badge inline">{waiting}</span>}
+              </button>
+            ))}
+            <button className="menu-signout" onClick={signOut}>
+              <span>Sign out</span>
+            </button>
+          </nav>
+        </>
+      )}
+
       <main>
-        {screen === "approvals" && <Approvals onSignedOut={signedOut} />}
+        {screen === "approvals" && <Approvals onSignedOut={signedOut} onChanged={countWaiting} />}
         {screen === "ask" && (
-          <Ask turns={turns} setTurns={setTurns} onSignedOut={signedOut} onReview={() => setScreen("approvals")} />
+          <Ask
+            turns={turns}
+            setTurns={setTurns}
+            onSignedOut={signedOut}
+            onReview={() => go("approvals")}
+            onApprovalsChanged={countWaiting}
+          />
         )}
         {screen === "activity" && <Activity onSignedOut={signedOut} />}
         {screen === "memory" && <Memory onSignedOut={signedOut} />}
       </main>
-
-      <nav className="nav" aria-label="Primary">
-        <div className="nav-inner">
-          {SCREENS.map(({ id, label, Icon }) => (
-            <button key={id} className={screen === id ? "active" : ""} onClick={() => setScreen(id)}>
-              <Icon />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
     </div>
   );
 }

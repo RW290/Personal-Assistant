@@ -85,9 +85,8 @@ body {
   margin: 0 auto;
 }
 
-/* Room for the bar at the bottom */
 .page {
-  padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  padding-bottom: calc(40px + env(safe-area-inset-bottom));
 }
 
 .center {
@@ -107,7 +106,9 @@ body {
 }
 
 .app-title {
-  font-size: 26px;
+  flex: 1;
+  text-align: center;
+  font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.028em;
   line-height: 1.2;
@@ -1125,4 +1126,103 @@ button.small {
   font-size: 12px;
   color: rgba(170, 228, 242, 0.5);
   pointer-events: none;
+}
+
+/* Header buttons, menu and approvals badge */
+.icon-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 0;
+}
+
+.icon-btn:hover,
+.icon-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.badge {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.badge.inline {
+  position: static;
+  margin-left: auto;
+}
+
+.menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(10, 12, 24, 0.25);
+}
+
+.menu-sheet {
+  position: absolute;
+  z-index: 21;
+  top: calc(env(safe-area-inset-top) + 60px);
+  left: 12px;
+  width: min(260px, calc(100vw - 24px));
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+}
+
+.menu-sheet button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+}
+
+.menu-sheet button.active,
+.menu-sheet button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.menu-sheet .menu-signout {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  color: var(--muted);
+}
+
+/* Approval cards inside the chat */
+.in-chat-approvals {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.in-chat-approvals .card {
+  margin: 0;
+  box-shadow: var(--shadow-md);
 }

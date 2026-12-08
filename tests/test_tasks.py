@@ -214,6 +214,22 @@ class TheGoogleTasksCode(unittest.TestCase):
             google_tasks.list_tasks()
         self.assertEqual(str(error.exception), google_tasks.NOT_ALLOWED)
 
+    def test_an_expired_sign_in_says_to_do_lists_not_calendar(self):
+        self.use_google(status=401)
+
+        with self.assertRaises(ToolError) as error:
+            google_tasks.list_tasks()
+        self.assertEqual(str(error.exception), google_tasks.SIGN_IN_AGAIN)
+        self.assertIn("to-do lists", str(error.exception))
+
+    def test_a_revoked_refresh_token_says_to_do_lists_too(self):
+        google = self.use_google()
+        google.handle = lambda request: httpx.Response(400, json={"error": "invalid_grant"})
+        google.client = httpx.Client(transport=httpx.MockTransport(google.handle))
+        with mock.patch.object(google_auth, "http", google.client), self.assertRaises(ToolError) as error:
+            google_tasks.list_tasks()
+        self.assertEqual(str(error.exception), google_tasks.SIGN_IN_AGAIN)
+
     def test_without_a_sign_in_it_says_so(self):
         with mock.patch.object(config, "GOOGLE_REFRESH_TOKEN", ""), self.assertRaises(ToolError) as error:
             google_tasks.list_tasks()

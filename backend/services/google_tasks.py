@@ -19,6 +19,10 @@ NOT_ALLOWED = (
     "Google refused: this sign-in wasn't given the to-do list permission yet. Calling the tool again won't "
     "help: tell the user to run scripts/google_signin.py again, allow Google Tasks, and save the new refresh token."
 )
+SIGN_IN_AGAIN = (
+    "Google sign-in has expired or was revoked, so the to-do lists can't be reached. Calling the tool again "
+    "won't help: the user has to run scripts/google_signin.py again and save the new refresh token."
+)
 NO_SUCH_TASK = (
     "That to-do isn't there any more: it may have been completed or deleted, or the id is wrong. Nothing "
     "was changed. Read the to-do lists again to get its current id."
@@ -28,7 +32,14 @@ NO_SUCH_TASK = (
 def call(method: str, path: str, unreachable: str, **request) -> httpx.Response:
     if not (config.GOOGLE_CLIENT_ID and config.GOOGLE_CLIENT_SECRET and config.GOOGLE_REFRESH_TOKEN):
         raise ToolError(NOT_CONNECTED)
-    token = google_auth.access_token(config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET, config.GOOGLE_REFRESH_TOKEN)
+    try:
+        token = google_auth.access_token(
+            config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET, config.GOOGLE_REFRESH_TOKEN
+        )
+    except ToolError as error:
+        if str(error) == google_auth.SIGN_IN_AGAIN:
+            raise ToolError(SIGN_IN_AGAIN) from error
+        raise
     try:
         response = google_auth.http.request(
             method, BASE_URL + path, headers={"Authorization": f"Bearer {token}"}, **request
@@ -38,7 +49,7 @@ def call(method: str, path: str, unreachable: str, **request) -> httpx.Response:
 
     if response.status_code == 401:
         google_auth.forget_access_token()
-        raise ToolError(google_auth.SIGN_IN_AGAIN)
+        raise ToolError(SIGN_IN_AGAIN)
     if response.status_code == 403:
         raise ToolError(NOT_ALLOWED)
     if response.status_code in (404, 410):

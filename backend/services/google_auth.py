@@ -13,9 +13,10 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 CALENDAR = "https://www.googleapis.com/auth/calendar.events.owned"
 GMAIL_READ_ONLY = "https://www.googleapis.com/auth/gmail.readonly"
+TASKS = "https://www.googleapis.com/auth/tasks"
 # What each Google account is asked for at sign-in. My personal account is never signed in.
 ACCOUNTS = {
-    "work": {"scopes": [CALENDAR, GMAIL_READ_ONLY], "env_name": "GOOGLE_REFRESH_TOKEN"},
+    "work": {"scopes": [CALENDAR, GMAIL_READ_ONLY, TASKS], "env_name": "GOOGLE_REFRESH_TOKEN"},
     "shopping": {"scopes": [GMAIL_READ_ONLY], "env_name": "GOOGLE_SHOPPING_REFRESH_TOKEN"},
 }
 

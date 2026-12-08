@@ -142,4 +142,5 @@ CALENDAR_ADD_EVENT = {
     "is_write": True,
     "label": "Add a calendar event",
     "service": calendar_tool.SERVICE,
+    "doing": "Drafting the event for your approval",
 }

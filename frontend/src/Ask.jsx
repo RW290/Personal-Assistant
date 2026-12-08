@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, SignedOutError } from "./api.js";
 import Cards from "./Cards.jsx";
-import { ProgressBar, Spinner } from "./Loading.jsx";
+import { PlayfulProgress, Spinner } from "./Loading.jsx";
 
 export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
   const [text, setText] = useState("");
@@ -9,9 +9,14 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
   const [error, setError] = useState("");
   const [recording, setRecording] = useState(false);
   const [writing, setWriting] = useState(false);
+  const [step, setStep] = useState(null);
   const place = useRef(null);
   const recorder = useRef(null);
   const open = useRef(true);
+  const [talking, setTalking] = useState(() => localStorage.getItem("talk-back") === "on");
+  const talkingRef = useRef(talking);
+  const player = useRef(null);
+  const [playing, setPlaying] = useState(false);
   const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
   useEffect(() => {
@@ -19,6 +24,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
     return () => {
       open.current = false;
       recorder.current?.stream.getTracks().forEach((track) => track.stop());
+      player.current?.pause();
     };
   }, []);
 
@@ -42,6 +48,47 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
         if (e instanceof SignedOutError) onSignedOut();
       });
   }, [setTurns, onSignedOut]);
+
+  function audio() {
+    if (!player.current) player.current = new Audio();
+    return player.current;
+  }
+
+  function toggleTalking() {
+    const on = !talking;
+    setTalking(on);
+    talkingRef.current = on;
+    localStorage.setItem("talk-back", on ? "on" : "off");
+    const element = audio();
+    if (on) {
+      // Playing inside the tap lets iOS play later replies without another tap.
+      element.src = "data:audio/mpeg;base64,";
+      element.play().catch(() => {});
+    } else {
+      element.pause();
+      setPlaying(false);
+    }
+  }
+
+  async function sayAloud(message, thenListen) {
+    try {
+      const blob = await api.speak(message);
+      if (!open.current) return;
+      const element = audio();
+      element.src = URL.createObjectURL(blob);
+      element.onended = () => {
+        setPlaying(false);
+        URL.revokeObjectURL(element.src);
+        if (thenListen && talkingRef.current && open.current) speak();
+      };
+      setPlaying(true);
+      await element.play();
+    } catch (e) {
+      setPlaying(false);
+      if (e instanceof SignedOutError) onSignedOut();
+      else setError(e.message);
+    }
+  }
 
   async function startOver() {
     setError("");
@@ -79,6 +126,11 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
         const kind = made.mimeType || "audio/mp4";
         const name = kind.includes("webm") ? "recording.webm" : "recording.m4a";
         const body = await api.transcribe(new Blob(pieces, { type: kind }), name);
+        if (talkingRef.current) {
+          setWriting(false);
+          await ask(body.text);
+          return;
+        }
         setText((typed) => (typed.trim() ? `${typed.trim()} ${body.text}` : body.text));
       } catch (e) {
         if (e instanceof SignedOutError) onSignedOut();
@@ -92,14 +144,27 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
     setRecording(true);
   }
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault();
-    const asked = text.trim();
+    ask(text);
+  }
+
+  async function ask(words) {
+    const asked = words.trim();
     if (!asked) return;
     setBusy(true);
     setError("");
+    setStep(null);
+    const progressId = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    // Asks the server what it is doing every so often; if it can't tell, the playful words carry on alone.
+    const watcher = setInterval(() => {
+      api
+        .progress(progressId)
+        .then((body) => open.current && body.step && setStep(body.step))
+        .catch(() => {});
+    }, 700);
     try {
-      const body = await api.ask(asked, place.current);
+      const body = await api.ask(asked, place.current, progressId);
       setTurns((shown) => [
         ...shown,
         {
@@ -112,11 +177,14 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
         },
       ]);
       setText("");
+      if (talkingRef.current) sayAloud(body.message, true);
     } catch (e) {
       if (e instanceof SignedOutError) onSignedOut();
       else setError(e.message);
     } finally {
+      clearInterval(watcher);
       setBusy(false);
+      setStep(null);
     }
   }
 
@@ -124,8 +192,9 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
     <>
       <form className="card ask" onSubmit={submit}>
         <p className="muted">
-          Type a request or tap Speak, the same as saying it to the Action button. Anything that changes something
-          waits in Approvals for your tap.
+          Type a request or tap Speak, the same as saying it to the Action button. In Talk mode, what you say is
+          asked straight away, the answer is spoken back, and it listens again until you tap Stop. Anything that
+          changes something waits in Approvals for your tap.
         </p>
         <textarea
           rows={3}
@@ -148,6 +217,11 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
               </span>
             </button>
           )}
+          {canRecord && (
+            <button type="button" className={talking ? "secondary talking" : "secondary"} onClick={toggleTalking}>
+              {talking ? (playing ? "Speaking…" : "Talk mode on") : "Talk mode"}
+            </button>
+          )}
           <button className="primary" disabled={busy || recording || writing || !text.trim()}>
             <span className="btn-content">
               {busy && <Spinner size={15} />}
@@ -159,7 +233,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
 
       {busy && (
         <div className="card progress-card">
-          <ProgressBar label="Working on your request…" />
+          <PlayfulProgress step={step} />
         </div>
       )}
 
@@ -179,6 +253,9 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
           <p className="meta">You asked: “{turn.asked}”</p>
           <h2>{turn.title}</h2>
           <p className="answer">{turn.message}</p>
+          <button className="ghost-btn" onClick={() => sayAloud(turn.message, false)}>
+            Read aloud
+          </button>
           {turn.cards?.length > 0 && <Cards cards={turn.cards} />}
           {turn.waiting.length > 0 && (
             <div className="reply-actions">

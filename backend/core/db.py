@@ -48,6 +48,13 @@ CREATE TABLE IF NOT EXISTS memories (
     text text NOT NULL
 );
 ALTER TABLE memories ADD COLUMN IF NOT EXISTS embedding real[];
+CREATE TABLE IF NOT EXISTS replies (
+    id text PRIMARY KEY,
+    time timestamptz NOT NULL,
+    title text NOT NULL,
+    message text NOT NULL,
+    heard boolean NOT NULL
+);
 """
 
 

@@ -1,4 +1,7 @@
 anthropic==2.3.0
+langgraph==1.2.25
+langgraph-checkpoint-postgres==3.2.1
+cryptography==51.0.1
 # Security floors pinned for the shared TLS bundle and Anthropic HTTP transport.
 certifi==2026.10.19
 fastapi==0.162.0

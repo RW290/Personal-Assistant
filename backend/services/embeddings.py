@@ -1,10 +1,10 @@
-"""Turns text into embeddings (lists of numbers that sit close together when two texts mean alike), with OpenAI's own API."""
+"""Turns text into embeddings: lists of numbers that sit close together when two texts mean alike. It calls OpenAI's embeddings API, at OpenAI or at a server that passes the call on, like my university's gateway."""
 import httpx
 
-from backend.core.config import OPENAI_API_KEY
+from backend.core.config import EMBEDDING_MODEL, OPENAI_API_KEY, OPENAI_BASE_URL
 
-URL = "https://api.openai.com/v1/embeddings"
-MODEL = "text-embedding-3-small"
+URL = f"{OPENAI_BASE_URL}/embeddings"
+MODEL = EMBEDDING_MODEL
 
 http = httpx.Client(timeout=10)
 

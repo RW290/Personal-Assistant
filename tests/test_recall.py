@@ -67,6 +67,19 @@ class TheEmbeddingsService(unittest.TestCase):
         self.assertEqual(request.headers["Authorization"], "Bearer made-up")
         self.assertEqual(json.loads(request.content), {"model": "text-embedding-3-small", "input": ["first", "second"]})
 
+    def test_with_a_gateway_set_the_same_request_goes_to_its_address_with_its_model_name(self):
+        requests = self.use_reply(httpx.Response(200, json={"data": [{"index": 0, "embedding": [1.0]}]}))
+        for name, value in (("URL", "https://gateway.example.edu/v1/embeddings"), ("MODEL", "made-up-model")):
+            swap = mock.patch.object(embeddings, name, value)
+            swap.start()
+            self.addCleanup(swap.stop)
+
+        embeddings.embed(["first"])
+
+        (request,) = requests
+        self.assertEqual(str(request.url), "https://gateway.example.edu/v1/embeddings")
+        self.assertEqual(json.loads(request.content), {"model": "made-up-model", "input": ["first"]})
+
     def test_an_error_from_openai_becomes_a_short_code_with_no_content(self):
         self.use_reply(httpx.Response(429, json={"error": {"message": "slow down"}}))
 

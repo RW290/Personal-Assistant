@@ -1,7 +1,7 @@
 """Measures memory search: for 20 questions with a known answer, how often the right memory is the closest, and in the top 3.
 
 Run it with: python scripts/recall_eval.py
-It needs OPENAI_API_KEY in .env and sends one request to OpenAI, which costs a small fraction of a cent.
+It needs OPENAI_API_KEY in .env (and OPENAI_BASE_URL for a gateway) and sends one request, which costs a small fraction of a cent.
 Every person and fact here is made up."""
 import sys
 from pathlib import Path
@@ -65,7 +65,14 @@ QUESTIONS = [
 def main() -> None:
     if not embeddings.available():
         sys.exit("OPENAI_API_KEY is not set in .env, so there is nothing to measure.")
-    vectors = embeddings.embed(MEMORIES + [question for question, _ in QUESTIONS])
+    try:
+        vectors = embeddings.embed(MEMORIES + [question for question, _ in QUESTIONS])
+    except embeddings.EmbeddingError as error:
+        sys.exit(
+            f"The embeddings call to {embeddings.URL} failed ({error.kind}). status_401: the key isn't one for "
+            f"that address. status_400 or status_404: it may not offer a model named {embeddings.MODEL}; "
+            "set EMBEDDING_MODEL in .env to a name it lists."
+        )
     items = [{"text": text, "embedding": vector} for text, vector in zip(MEMORIES, vectors)]
 
     first, top_three = 0, 0

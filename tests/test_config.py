@@ -32,5 +32,22 @@ class RequiredEnvironmentTests(unittest.TestCase):
                 config._required("ANTHROPIC_API_KEY", "ANTHROPIC_KEY")
 
 
+class TheEmbeddingsAddress(unittest.TestCase):
+    def test_it_is_openais_own_api_unless_i_name_another(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(config._https_address("OPENAI_BASE_URL", "https://api.openai.com/v1"), "https://api.openai.com/v1")
+
+    def test_a_gateway_address_is_used_as_given_without_its_last_slash(self):
+        with patch.dict(os.environ, {"OPENAI_BASE_URL": "https://gateway.example.edu/v1/"}, clear=True):
+            self.assertEqual(
+                config._https_address("OPENAI_BASE_URL", "https://api.openai.com/v1"), "https://gateway.example.edu/v1"
+            )
+
+    def test_an_address_that_is_not_https_is_refused_since_the_key_and_my_memories_go_there(self):
+        with patch.dict(os.environ, {"OPENAI_BASE_URL": "http://gateway.example.edu/v1"}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "OPENAI_BASE_URL must start with https://"):
+                config._https_address("OPENAI_BASE_URL", "https://api.openai.com/v1")
+
+
 if __name__ == "__main__":
     unittest.main()

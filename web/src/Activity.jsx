@@ -11,35 +11,37 @@ function Entry({ entry }) {
   const [tone, words] = entry.ok ? AFTER_A_TAP[entry.note] ?? ["done", "Done"] : ["failed", "Didn't work"];
   return (
     <article className="card">
-      <p className="meta">
-        {when(entry.time)}
-        <span className={`status ${tone}`}>{words}</span>
-      </p>
+      <div className="meta">
+        <span>{when(entry.time)}</span>
+        <span className={`badge ${tone}`}>{words}</span>
+      </div>
 
-      <h3>What it did</h3>
-      <p className="proposal">{entry.what}</p>
+      <div className="proposal-box">
+        <h3 className="section-label">What it did</h3>
+        <p className="proposal">{entry.what}</p>
+      </div>
 
-      <h3>You asked</h3>
-      <p>“{entry.request}”</p>
+      <h3 className="section-label">You asked</h3>
+      <p className="quote">“{entry.request}”</p>
 
       {entry.reason && (
         <>
-          <h3>Its reason</h3>
-          <p>{entry.reason}</p>
+          <h3 className="section-label">Its reason</h3>
+          <p className="section-text">{entry.reason}</p>
         </>
       )}
 
       {entry.service && (
-        <>
-          <h3>{entry.note ? "Affects" : "Used"}</h3>
-          <p>{entry.service}</p>
-        </>
+        <div className="detail-row">
+          <h3 className="section-label">{entry.note ? "Affects" : "Used"}</h3>
+          <span className="service-pill">{entry.service}</span>
+        </div>
       )}
 
       {entry.problem && (
         <>
-          <h3>What went wrong</h3>
-          <p className="error">{entry.problem}</p>
+          <h3 className="section-label">What went wrong</h3>
+          <p className="result-banner failed">{entry.problem}</p>
         </>
       )}
     </article>
@@ -66,14 +68,18 @@ export default function Activity({ onSignedOut }) {
 
   return (
     <>
-      <p className="muted">Everything the assistant did in the last 7 days, newest first.</p>
-      {error && <p className="error">{error}</p>}
-      {entries === null && <p className="muted">Loading…</p>}
-      {entries?.length === 0 && <p className="empty muted">Nothing yet.</p>}
+      <p className="lead">Everything the assistant did in the last 7 days, newest first.</p>
+      {error && <p className="error-banner">{error}</p>}
+      {entries === null && <p className="loading-state">Loading…</p>}
+      {entries?.length === 0 && (
+        <div className="card empty-card">
+          <p>Nothing yet.</p>
+        </div>
+      )}
       {entries?.map((entry, index) => (
         <Entry key={`${entry.time}-${index}`} entry={entry} />
       ))}
-      <button className="link refresh" onClick={load}>
+      <button className="ghost-btn refresh" onClick={load}>
         Refresh
       </button>
     </>

@@ -4,7 +4,7 @@ import logging
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -19,7 +19,7 @@ from task_parser import (
     get_timezone,
     parse_task,
 )
-from webapp import SESSION_COOKIE, mount_app, valid_session
+from webapp import APP_DIR, SESSION_COOKIE, mount_app, valid_session
 from webapp import router as web_router
 
 MAX_AUDIO_BYTES = 25 * 1024 * 1024  # a minute of iPhone audio is about 1 MB
@@ -78,7 +78,10 @@ async def require_sign_in(request: Request, call_next):
 
 
 @app.get("/")
-def health():
+def health(request: Request):
+    index = APP_DIR / "index.html"
+    if "text/html" in request.headers.get("accept", "") and index.is_file():
+        return FileResponse(index)
     return {"status": "ok"}
 
 

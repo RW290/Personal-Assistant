@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { when } from "./when.js";
 
-const STATUS_WORDS = { approved: "Approved", rejected: "Rejected", done: "Done", failed: "Didn't work" };
+const STATUS_WORDS = {
+  pending: "Waiting",
+  approved: "Approved",
+  rejected: "Rejected",
+  done: "Done",
+  failed: "Didn't work",
+};
 
 export default function ApprovalCard({ item, onDecide }) {
   const [busy, setBusy] = useState(false);
@@ -14,23 +20,27 @@ export default function ApprovalCard({ item, onDecide }) {
 
   return (
     <article className="card">
-      <p className="meta">
-        {when(item.created_at)}
-        {item.status !== "pending" && (
-          <span className={`status ${item.status}`}>{STATUS_WORDS[item.status]}</span>
-        )}
-      </p>
+      <div className="meta">
+        <span>{when(item.created_at)}</span>
+        <span className={`badge ${item.status}`}>{STATUS_WORDS[item.status]}</span>
+      </div>
 
-      <h3>You asked</h3>
-      <p>“{item.request}”</p>
+      <div className="proposal-box">
+        <h3 className="section-label">Proposed</h3>
+        <p className="proposal">{item.summary}</p>
+      </div>
 
-      <h3>Proposed</h3>
-      <p className="proposal">{item.summary}</p>
+      <h3 className="section-label">You asked</h3>
+      <p className="quote">“{item.request}”</p>
 
-      <h3>Affects</h3>
-      <p>{item.service}</p>
+      <div className="detail-row">
+        <h3 className="section-label">Affects</h3>
+        <span className="service-pill">{item.service}</span>
+      </div>
 
-      {item.result && <p className={item.status === "failed" ? "error" : "result"}>{item.result}</p>}
+      {item.result && (
+        <p className={`result-banner ${item.status === "failed" ? "failed" : "ok"}`}>{item.result}</p>
+      )}
 
       {item.status === "pending" && (
         <div className="actions">

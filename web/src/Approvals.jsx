@@ -47,7 +47,7 @@ export default function Approvals({ onSignedOut }) {
 
   return (
     <>
-      <nav className="tabs">
+      <nav className="tabs" aria-label="Approval filter">
         <button className={tab === "pending" ? "active" : ""} onClick={() => setTab("pending")}>
           Waiting
         </button>
@@ -56,16 +56,23 @@ export default function Approvals({ onSignedOut }) {
         </button>
       </nav>
 
-      {error && <p className="error">{error}</p>}
-      {items === null && <p className="muted">Loading…</p>}
+      {error && <p className="error-banner">{error}</p>}
+      {items === null && <p className="loading-state">Loading…</p>}
       {items?.length === 0 && (
-        <p className="empty muted">{tab === "pending" ? "Nothing is waiting for you." : "Nothing decided yet."}</p>
+        <div className="card empty-card">
+          <div className="empty-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 6L9 17l-5-5" />
+            </svg>
+          </div>
+          <p>{tab === "pending" ? "Nothing is waiting for you." : "Nothing decided yet."}</p>
+        </div>
       )}
       {items?.map((item) => (
         <ApprovalCard key={item.id} item={item} onDecide={decide} />
       ))}
 
-      <button className="link refresh" onClick={load}>
+      <button className="ghost-btn refresh" onClick={load}>
         Refresh
       </button>
     </>

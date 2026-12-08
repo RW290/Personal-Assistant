@@ -43,7 +43,7 @@ export default function Ask({ onSignedOut, onReview }) {
         </button>
       </form>
 
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error-banner">{error}</p>}
 
       {reply && (
         <article className="card">
@@ -51,9 +51,11 @@ export default function Ask({ onSignedOut, onReview }) {
           <h2>{reply.title}</h2>
           <p className="answer">{reply.message}</p>
           {reply.waiting.length > 0 && (
-            <button className="primary" onClick={onReview}>
-              Review in Approvals
-            </button>
+            <div className="reply-actions">
+              <button className="primary" onClick={onReview}>
+                Review in Approvals
+              </button>
+            </div>
           )}
         </article>
       )}

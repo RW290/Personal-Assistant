@@ -61,6 +61,7 @@ Keys never go in code. They live in `.env` on my Mac (ignored by git) and in Rep
 | Need | Start here |
 |---|---|
 | The rules: trust, privacy and how tools are built | [RULES.md](RULES.md) |
+| Set up your own copy, from fork to first spoken request | [docs/setup.md](docs/setup.md) |
 | Which keys it needs, and what each is for | [.env.example](.env.example) |
 | A demo on a made-up calendar and inbox | [scripts/demo_server.py](scripts/demo_server.py) |
 | The evals: 50 requests and 10 prompt-injection tests on made-up data | [scripts/run_evals.py](scripts/run_evals.py) |

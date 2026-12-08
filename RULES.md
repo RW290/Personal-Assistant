@@ -9,7 +9,7 @@ These are hard rules, in code and in suggestions. The assistant reads freely, dr
 | Reads freely | Drafts, then waits for my tap | Never |
 |---|---|---|
 | My calendar | New tasks and calendar events; changes to and deletions of calendar events | Sends anything |
-| Email in my personal and shopping accounts (read-only) | Email drafts (a tap opens one pre-filled in my mail app; I press send) | Touches code or repos |
+| Email in my work and shopping accounts (read-only; never my personal account) | Email drafts (a tap opens one pre-filled in my mail app; I press send) | Touches code or repos |
 | My tasks and Google to-do lists | To-do list changes | Moves money or pays anyone |
 | Its own memory | Text drafts (a tap opens Messages pre-filled; I press send) | Deletes anything, except a calendar event I approve with a tap |
 | iMessage history (local on my Mac only) | Memory saves from reflections and "remember..." requests | Stores passwords or login details |
@@ -38,7 +38,7 @@ Sharing personal things is the point of this assistant, so every place my data p
 - **The action log is where I see what it did.** It records each request (what I asked, the transcript) and each tool call with its reason, in the database, shown in the web app, and deletes entries after 7 days. So far it holds tool calls only. It is kept in Postgres once `DATABASE_URL` is set; without a database it's kept in the server's memory instead, so it's also gone whenever the server restarts. Reflection and Talk it through content isn't copied into it, since it would sit there unencrypted; the log only notes that an entry was made.
 - **No telemetry**: no analytics or tracing services. Nothing about how I use it leaves the server except the API calls a request needs.
 - **The server's URL is public, but every request needs the token.** If the token ever leaks, change it in Replit Secrets and the Shortcut.
-- **Finance email stays away from the model.** My personal account gets bank and card emails. The email tool skips a list of senders and labels I choose (banks, for example) in code, before anything reaches the model. The list is decided at Milestone 4.
+- **Finance email stays away from the model.** My personal account, where bank and card emails go, is never connected. Some can still reach the work and shopping inboxes, so the email tool skips a list of senders and labels I choose (banks, for example) in code, before anything reaches the model. The list is decided at Milestone 4.
 - **AI providers see only what a request needs.**
   - Anthropic: its Commercial Terms say "Anthropic may not train models on Customer Content from Services." API inputs and outputs are deleted within 30 days (anything its safety systems flag: up to 2 years). The API keeps no memory between requests; Claude only knows what the server sends each time.
   - ElevenLabs: its terms let it use what I send to improve its models unless I opt out (account → Terms and Privacy → Data use; not retroactive), give it a permanent license to that content, and offer zero retention only to enterprise customers. Opted out of training (Oct 28). The most sensitive voice input (reflections) may be transcribed on the device instead of by Scribe (decide at Milestone 5; they're recorded in the web app, so that means Whisper running in the browser or on my Mac). Talk it through would run on ElevenLabs Agents, so recheck its terms before using it for real.

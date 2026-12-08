@@ -4,13 +4,13 @@ import logging
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.core import progress, push
+from backend.core import progress, push, talk
 from backend.core.agent import AgentError, run_agent
-from backend.core.config import ASSISTANT_TOKEN, ELEVENLABS_VOICE_ID, VOICE_MODE
+from backend.core.config import ASSISTANT_TOKEN, ELEVENLABS_VOICE_ID, TALK_LLM_TOKEN, VOICE_MODE
 from backend.core.conversation import conversation
 from backend.core.replies import is_whats_new, read_out, replies
 from backend.services.speech import SpeechError, TranscriptionError, speak, transcribe
@@ -67,10 +67,23 @@ def is_public(request: Request) -> bool:
     )
 
 
+TALK_PATH = "/v1/chat/completions"
+
+
+def from_talk_agent(request: Request) -> bool:
+    # ElevenLabs holds only this token, never the main one, so it can reach nothing but Talk it through.
+    given = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    return bool(TALK_LLM_TOKEN) and hmac.compare_digest(given.encode(), TALK_LLM_TOKEN.encode())
+
+
 @app.middleware("http")
 async def require_sign_in(request: Request, call_next):
     if is_public(request):
         return await call_next(request)
+    if request.method == "POST" and request.url.path == TALK_PATH:
+        if from_talk_agent(request):
+            return await call_next(request)
+        return JSONResponse(error_body(401, "Talk it through needs TALK_LLM_TOKEN."), status_code=401)
 
     token = request.headers.get("x-assistant-token", "")
     # compare_digest takes the same time wherever the strings differ, so the token can't be guessed by timing.
@@ -78,6 +91,28 @@ async def require_sign_in(request: Request, call_next):
     if not (has_token or valid_session(request.cookies.get(SESSION_COOKIE, ""))):
         return JSONResponse(error_body(401, "Not signed in. Check the token in the Shortcut."), status_code=401)
     return await call_next(request)
+
+
+@app.post(TALK_PATH)
+async def talk_reply(request: Request):
+    try:
+        body = await request.json()
+    except ValueError as error:
+        raise HTTPException(400, "Send JSON.") from error
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Send a JSON object.")
+    try:
+        stream = talk.reply_stream(body)
+        first = next(stream)
+    except talk.TalkError as error:
+        raise HTTPException(400, str(error)) from error
+    log.info("talk: %d turns", len(body.get("messages") or []))
+
+    def everything():
+        yield first
+        yield from stream
+
+    return StreamingResponse(everything(), media_type="text/event-stream")
 
 
 @app.get("/")

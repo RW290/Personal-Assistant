@@ -13,7 +13,9 @@ from backend.core.approvals import AlreadyDecided, NotFound, PostgresApprovalQue
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import PostgresConversation
 from backend.core.memory import PostgresMemory
-from tests import fake_calendar, test_conversation, test_memory
+from backend.core.people import PostgresPeople
+from backend.core.replies import PostgresReplies
+from tests import fake_calendar, test_conversation, test_memory, test_people
 from tests.fake_model import FakeModel, tool_call
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -56,7 +58,7 @@ def log_a_call(log, tool: str, now: dt.datetime) -> None:
 class OnPostgres(unittest.TestCase):
     def setUp(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories, replies")
         self.queue, self.log = PostgresApprovalQueue(URL), PostgresActionLog(URL)
 
 
@@ -193,7 +195,7 @@ class TheRoutesOnPostgres(OnPostgres):
 class TheConversationOnPostgres(test_conversation.TheStore):
     def new_store(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories, replies")
         return PostgresConversation(URL)
 
 
@@ -201,7 +203,7 @@ class TheConversationOnPostgres(test_conversation.TheStore):
 class TheMemoryOnPostgres(test_memory.TheStore):
     def new_store(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories, replies")
         return PostgresMemory(URL)
 
     def test_an_embedding_is_kept_next_to_its_memory_and_goes_when_the_memory_does(self):
@@ -228,3 +230,111 @@ class TheMemoryOnPostgres(test_memory.TheStore):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheRepliesOnPostgres(OnPostgres):
+    def test_a_reply_is_read_out_once_even_from_another_copy_of_the_server(self):
+        queue = PostgresReplies(URL)
+        queue.add("\u2713 Done", "first", NOON)
+        queue.add("\u2713 Done", "second", NOON + dt.timedelta(minutes=1))
+
+        self.assertEqual([reply["message"] for reply in PostgresReplies(URL).take_unheard(NOON)], ["first", "second"])
+        self.assertEqual(queue.take_unheard(NOON), [])
+        self.assertEqual([reply["message"] for reply in queue.list(NOON)], ["second", "first"])
+
+    def test_replies_older_than_a_week_are_dropped(self):
+        queue = PostgresReplies(URL)
+        queue.add("\u2713 Done", "old", NOON)
+
+        self.assertEqual(queue.list(NOON + dt.timedelta(days=7)), [])
+
+
+class PinnedOnPostgres(OnPostgres):
+    def test_a_pin_survives_a_restart(self):
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS memories")
+        store = PostgresMemory(URL)
+        item = store.add("A made-up fact", NOON)
+
+        self.assertIs(store.set_pinned(item["id"], True), True)
+
+        (again,) = PostgresMemory(URL).list()
+        self.assertIs(again["pinned"], True)
+        self.assertIs(store.set_pinned("no-such", True), False)
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class ThePeopleOnPostgres(test_people.TheStore, unittest.TestCase):
+    def new_store(self):
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS people_notes, people_links, people")
+        return PostgresPeople(URL)
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class TheLockOnPostgres(unittest.TestCase):
+    def test_the_lock_survives_a_restart_and_the_database_holds_only_scrambled_notes(self):
+        import os
+        from backend.core.vault import PostgresSetupStore, Vault, new_salt
+
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS vault, people_notes, people_links, people")
+        secret = os.urandom(32)
+        store, people_store = PostgresSetupStore(URL), PostgresPeople(URL)
+        first = Vault(store)
+        first.set_up(secret, "cred-1", new_salt())
+        maya = people_store.add("Maya Okafor", "my sister")
+        people_store.add_note(maya["id"], first.seal("A made-up private note"))
+
+        again = Vault(PostgresSetupStore(URL))
+        (kept,) = PostgresPeople(URL).list_notes()
+        self.assertIsNone(again.read(kept["sealed"]))
+        again.unlock(prf_secret=secret)
+        self.assertEqual(again.read(kept["sealed"]), "A made-up private note")
+        with db.connect(URL) as connection:
+            dump = str(connection.execute("SELECT * FROM vault").fetchall() + connection.execute("SELECT * FROM people_notes").fetchall())
+        self.assertNotIn("made-up private note", dump)
+        people_store.forget(maya["id"])
+        self.assertEqual(PostgresPeople(URL).list_notes(), [])
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class ReflectionsOnPostgres(unittest.TestCase):
+    def test_a_reflection_is_kept_only_scrambled_and_can_be_forgotten(self):
+        from backend.core.reflections import PostgresReflections
+        from backend.core.vault import MemorySetupStore, Vault, new_salt
+
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS reflections")
+        lock = Vault(MemorySetupStore())
+        lock.set_up(os.urandom(32), "cred-1", new_salt())
+        saved = PostgresReflections(URL).add(lock.seal("A made-up day at the lake"))
+        (kept,) = PostgresReflections(URL).list()
+        self.assertEqual(lock.read(kept["sealed"]), "A made-up day at the lake")
+        with db.connect(URL) as connection:
+            self.assertNotIn("lake", str(connection.execute("SELECT * FROM reflections").fetchall()))
+        self.assertTrue(PostgresReflections(URL).delete(saved["id"]))
+        self.assertEqual(PostgresReflections(URL).list(), [])
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class LangGraphOnPostgres(unittest.TestCase):
+    def test_a_paused_write_is_resumed_by_a_new_graph_after_a_restart(self):
+        from zoneinfo import ZoneInfo
+
+        from backend.langgraph_agent import graph
+        from tests.fake_model import FakeModel, tool_call
+
+        fake_calendar.reset()
+        self.addCleanup(fake_calendar.reset)
+        tz = ZoneInfo("America/New_York")
+        now = dt.datetime(2026, 3, 4, 14, 30, tzinfo=tz)
+        dinner = {"title": "Dinner with Sam", "date": "2026-03-06", "start_time": "19:00", "duration_minutes": 90,
+                  "time_zone": None, "reason": "Asked."}
+        with graph.postgres_checkpointer(URL) as saver:
+            saver.setup()
+            paused = graph.run_agent("Add dinner", tz, client=FakeModel([tool_call("calendar_add_event", dinner)]),
+                                     now=now, checkpointer=saver)
+        with graph.postgres_checkpointer(URL) as saver:
+            fresh = graph.build(FakeModel([]), tz, now, checkpointer=saver)
+            self.assertEqual(graph.decide({"graph": fresh, "thread": paused["thread"]}, approve=True), "Added to your calendar.")

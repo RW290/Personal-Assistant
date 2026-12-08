@@ -1,6 +1,6 @@
 # Running on Replit
 
-This is the existing Python 3.12 / FastAPI backend for an iPhone Shortcut, plus the small React web app it serves at `/app` (built into `web/dist`, which is committed, so no Node is needed). Keep its structure and stack; see RULES.md for the trust and privacy rules, and CLAUDE.md for how changes are made.
+This is the existing Python 3.12 / FastAPI backend for an iPhone Shortcut, plus the small React web app it serves at `/app` (built into `frontend/dist`, which is committed, so no Node is needed). The server's code is in `backend/`: `core/` holds the agent loop, the approval queue, the action log and the settings, `tools/` holds what the model can call, and `services/` holds the code that talks to Google, ElevenLabs and Claude. The web app is in `frontend/`, the tests in `tests/` and one-off scripts in `scripts/`. Keep this structure and stack; see RULES.md for the trust and privacy rules, and CLAUDE.md for how changes are made.
 
 ## Required configuration
 
@@ -19,7 +19,7 @@ Use Replit Secrets or a supported integration to supply credentials. Never put t
 The `Assistant API` workflow runs:
 
 ```sh
-python -m uvicorn main:app --host 0.0.0.0 --port 8000
+python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
 
 Dependencies are listed in `requirements.txt`. The existing `scripts/post-merge.sh` restores them after task merges.
@@ -36,13 +36,13 @@ Send a JSON `POST /ask` with `text`, an optional IANA `timezone`, and the `X-Ass
 
 ## Restyling the web app
 
-The web app's source is `web/src` (React, built by Vite), and its look is `web/src/styles.css`. Design work is welcome there. Keep these as they are:
+The web app's source is `frontend/src` (React, built by Vite), and its look is `frontend/src/styles.css`. Design work is welcome there. Keep these as they are:
 
-- The calls in `web/src/api.js` and the server routes they use. The server is the source of truth for what is waiting.
+- The calls in `frontend/src/api.js` and the server routes they use. The server is the source of truth for what is waiting.
 - Each approval's `summary`, shown word for word. Code writes it from the exact arguments, so what is approved is exactly what runs.
 - Plain words on every screen, written for someone who has never seen the code: no tool names, no raw arguments, no JSON. An approval card shows three things: what I asked (`request`), what is proposed (`summary`) and what it affects (`service`). The Activity screen shows `what`, `service` and `problem` the same way.
 - Approve and Reject as buttons a person taps. Nothing approves on its own, on a timer or in bulk.
-- `web/public/sw.js` caching only the app's own files under `/app/`, never `/api` or `/ask`, so no personal data is stored on the phone.
+- `frontend/public/sw.js` caching only the app's own files under `/app/`, never `/api` or `/ask`, so no personal data is stored on the phone.
 - Dependencies: React and Vite only. Ask before adding a UI kit or any other package.
 
-After a change, run `npm run build` in `web/` and commit `web/dist` with it, because the server serves the built files. Never add real names, events or other personal data to the code or to screenshots: the repository is public.
+After a change, run `npm run build` in `frontend/` and commit `frontend/dist` with it, because the server serves the built files. Never add real names, events or other personal data to the code or to screenshots: the repository is public.

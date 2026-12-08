@@ -6,14 +6,11 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
-import agent
-import approvals
-import db
-import main
-import webapp
-from action_log import ActionLog, PostgresActionLog
-from approvals import AlreadyDecided, NotFound, PostgresApprovalQueue
-from config import ASSISTANT_TOKEN
+from backend import main, webapp
+from backend.core import agent, approvals, db
+from backend.core.action_log import ActionLog, PostgresActionLog
+from backend.core.approvals import AlreadyDecided, NotFound, PostgresApprovalQueue
+from backend.core.config import ASSISTANT_TOKEN
 from tests import fake_calendar
 from tests.fake_model import FakeModel, tool_call
 

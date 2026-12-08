@@ -2,7 +2,7 @@
 import datetime as dt
 import unittest
 
-from action_log import KEEP_DAYS, ActionLog
+from backend.core.action_log import KEEP_DAYS, ActionLog
 
 NOON = dt.datetime(2026, 3, 4, 12, 0, tzinfo=dt.timezone.utc)
 

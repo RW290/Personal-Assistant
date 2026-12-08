@@ -5,13 +5,11 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
-import agent
-import approvals
-import main
-import webapp
-from action_log import ActionLog
-from approvals import AlreadyDecided, ApprovalQueue, NotFound
-from config import ASSISTANT_TOKEN
+from backend import main, webapp
+from backend.core import agent, approvals
+from backend.core.action_log import ActionLog
+from backend.core.approvals import AlreadyDecided, ApprovalQueue, NotFound
+from backend.core.config import ASSISTANT_TOKEN
 from tests import fake_calendar
 from tests.fake_model import FakeModel, tool_call
 

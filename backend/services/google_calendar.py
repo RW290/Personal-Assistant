@@ -4,9 +4,9 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-import config
-import google_auth
-from errors import ToolError
+from backend.core import config
+from backend.core.errors import ToolError
+from backend.services import google_auth
 
 EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 PAGE_SIZE = 250

@@ -5,13 +5,11 @@ import unittest
 from unittest import mock
 from zoneinfo import ZoneInfo
 
-import agent
-import calendar_tool
-import calendar_write_tool
-import gmail_tool
-from action_log import ActionLog
-from approvals import ApprovalQueue
-from errors import ToolError
+from backend.core import agent
+from backend.core.action_log import ActionLog
+from backend.core.approvals import ApprovalQueue
+from backend.core.errors import ToolError
+from backend.tools import calendar_tool, calendar_write_tool, gmail_tool
 from tests import fake_calendar
 from tests.fake_model import FakeModel, answer, cut_off_tool_call, tool_call
 

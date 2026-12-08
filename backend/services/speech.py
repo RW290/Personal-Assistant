@@ -1,7 +1,7 @@
 """Speech to text with ElevenLabs Scribe."""
 import httpx
 
-from config import ELEVENLABS_API_KEY
+from backend.core.config import ELEVENLABS_API_KEY
 
 SCRIBE_URL = "https://api.elevenlabs.io/v1/speech-to-text"
 SCRIBE_MODEL = "scribe_v2"

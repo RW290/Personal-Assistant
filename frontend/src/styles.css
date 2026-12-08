@@ -1088,3 +1088,8 @@ button.small {
   left: 16px;
   right: 16px;
 }
+
+.briefing-btn {
+  width: 100%;
+  margin-bottom: 12px;
+}

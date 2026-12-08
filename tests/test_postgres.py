@@ -12,7 +12,8 @@ from backend.core.action_log import ActionLog, PostgresActionLog
 from backend.core.approvals import AlreadyDecided, NotFound, PostgresApprovalQueue
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import PostgresConversation
-from tests import fake_calendar, test_conversation
+from backend.core.memory import PostgresMemory
+from tests import fake_calendar, test_conversation, test_memory
 from tests.fake_model import FakeModel, tool_call
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -55,7 +56,7 @@ def log_a_call(log, tool: str, now: dt.datetime) -> None:
 class OnPostgres(unittest.TestCase):
     def setUp(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories")
         self.queue, self.log = PostgresApprovalQueue(URL), PostgresActionLog(URL)
 
 
@@ -192,8 +193,16 @@ class TheRoutesOnPostgres(OnPostgres):
 class TheConversationOnPostgres(test_conversation.TheStore):
     def new_store(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories")
         return PostgresConversation(URL)
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class TheMemoryOnPostgres(test_memory.TheStore):
+    def new_store(self):
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories")
+        return PostgresMemory(URL)
 
 
 if __name__ == "__main__":

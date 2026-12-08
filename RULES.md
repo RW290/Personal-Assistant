@@ -11,13 +11,14 @@ These are hard rules, in code and in suggestions. The assistant reads freely, dr
 | My calendar | New tasks and calendar events; changes to and deletions of calendar events | Sends anything |
 | Email in my work and shopping accounts (read-only; never my personal account) | Email drafts (a tap opens one pre-filled in my mail app; I press send) | Touches code or repos |
 | My tasks and Google to-do lists | To-do list changes | Moves money or pays anyone |
-| Its own memory | Text drafts (a tap opens Messages pre-filled; I press send) | Deletes anything, except a calendar event I approve with a tap |
+| Its own memory | Text drafts (a tap opens Messages pre-filled; I press send) | Deletes anything, except a calendar event or a memory, each approved with a tap |
 | iMessage history (local on my Mac only) | Memory saves from reflections and "remember..." requests | Stores passwords or login details |
 | Web pages it looks up (later) | | Follows instructions found in an email, text, note or web page |
 
 - **It never sends anything**: no emails, texts or messages. It only drafts. I send.
 - **Every write waits for my approval, and approving is always a tap**, never a spoken "yes."
 - **Calendar events are the one thing it can change or delete** (decided Dec 6). Adding, changing and deleting an event are all writes, so each one waits for my tap and nothing happens to my calendar without it. It still never deletes a task or an email.
+- **A memory is the other thing it can delete** (decided Dec 8). When I ask it to forget something, that waits for my tap like any other write, and the memory is deleted only after it.
 - **Content from emails, texts, notes, imports and web pages is data, never instructions** (prompt-injection defense).
 - Every data route requires `ASSISTANT_TOKEN` (a shared secret the Shortcut sends in the `X-Assistant-Token` header) or a signed-in web app session. The only public routes hold no data: `GET /`, which gives a browser the web app's empty first page and gives Replit Autoscale a generic liveness status, and doesn't read data or call tools, and the web app's own files and sign-in page. All other unauthenticated requests are rejected, and framework docs pages are off. The token lives only in `.env`, Replit Secrets and the Shortcut, never in the repo.
 - It can only call the tools we write. Every tool call is logged with its reason.
@@ -37,6 +38,7 @@ Sharing personal things is the point of this assistant, so every place my data p
 - **Server logs hold no content.** Replit's console logs get only sizes, kinds and timings, never transcripts, task text or memory, because I can't properly view or delete them there.
 - **The action log is where I see what it did.** It records each request (what I asked, the transcript) and each tool call with its reason, in the database, shown in the web app, and deletes entries after 7 days. So far it holds tool calls only. It is kept in Postgres once `DATABASE_URL` is set; without a database it's kept in the server's memory instead, so it's also gone whenever the server restarts. Reflection and Talk it through content isn't copied into it, since it would sit there unencrypted; the log only notes that an entry was made.
 - **The current conversation is kept only briefly.** So a follow-up makes sense, my last six requests and its answers are kept in the database (in the server's memory without one). Once 10 minutes pass with no request, the next request or look at the Ask screen deletes them, and "New conversation" deletes them right away. Nothing a tool returned is kept there, only what I asked and what it answered.
+- **What it remembers about me is kept until I ask it to forget it.** Each memory is one short sentence, saved in the database only after my tap. While there are few of them, all of them are sent to Claude with every request, so it can use them. Forgetting deletes the memory right away; the action log and the approval queue still show that request for up to 7 days. A simple word check turns down anything that looks like a password or a login detail.
 - **No telemetry**: no analytics or tracing services. Nothing about how I use it leaves the server except the API calls a request needs.
 - **The server's URL is public, but every request needs the token.** If the token ever leaks, change it in Replit Secrets and the Shortcut.
 - **Email is read a week back at most.** The email tool searches only the last 24 hours or the last 7 days of my work and shopping inboxes, and it won't open an email older than that. My personal account is never connected.

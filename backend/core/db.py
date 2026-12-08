@@ -42,6 +42,11 @@ CREATE TABLE IF NOT EXISTS conversation (
     title text NOT NULL,
     waiting jsonb NOT NULL
 );
+CREATE TABLE IF NOT EXISTS memories (
+    id text PRIMARY KEY,
+    time timestamptz NOT NULL,
+    text text NOT NULL
+);
 """
 
 

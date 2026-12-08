@@ -1,4 +1,4 @@
-"""My real calendar: lists the events on my primary Google Calendar, and adds one after I approve it."""
+"""My real calendar: lists the events on my primary Google Calendar, and adds, changes or deletes one after I approve it."""
 import datetime as dt
 from zoneinfo import ZoneInfo
 
@@ -14,6 +14,11 @@ PAGE_SIZE = 250
 NOT_CONNECTED = (
     "Google Calendar isn't connected: the server has no Google sign-in yet. Calling the tool again won't "
     "help: tell the user to run scripts/google_signin.py and save the three Google values."
+)
+
+NO_SUCH_EVENT = (
+    "That event isn't on the calendar: it may have been deleted already, or the id is wrong. Nothing was "
+    "changed. List the calendar again to get the event's current id."
 )
 
 
@@ -87,6 +92,77 @@ def add_event(title: str, start: dt.datetime, end: dt.datetime, time_zone: str) 
     if response.status_code != 200:
         raise ToolError(f"Google Calendar returned an error ({response.status_code}), so the event was not added.")
     return {"id": response.json()["id"], "title": title, "start": start.isoformat(), "end": end.isoformat()}
+
+
+def one_event(method: str, event_id: str, unreachable: str, **request) -> httpx.Response:
+    token = access_token()
+    try:
+        response = google_auth.http.request(
+            method, f"{EVENTS_URL}/{event_id}", headers={"Authorization": f"Bearer {token}"}, **request
+        )
+    except httpx.HTTPError as error:
+        raise ToolError(unreachable) from error
+
+    if response.status_code == 401:
+        google_auth.forget_access_token()
+        raise ToolError(google_auth.SIGN_IN_AGAIN)
+    if response.status_code == 403 and method != "GET":
+        raise ToolError(google_auth.NOT_ALLOWED_TO_WRITE)
+    if response.status_code in (404, 410):
+        raise ToolError(NO_SUCH_EVENT)
+    return response
+
+
+def get_event(event_id: str, local_tz: ZoneInfo, today: dt.date) -> dict:
+    response = one_event(
+        "GET",
+        event_id,
+        "Couldn't reach Google Calendar. Try once more, then tell the user.",
+        params={"fields": "id,summary,start,end,status"},
+    )
+    if response.status_code != 200:
+        raise ToolError(
+            f"Google Calendar returned an error ({response.status_code}). Calling the tool again won't help: "
+            "tell the user the event couldn't be read."
+        )
+    item = response.json()
+    if item.get("status") == "cancelled":
+        raise ToolError(NO_SUCH_EVENT)
+    return {
+        "id": item["id"],
+        "title": item.get("summary") or "(no title)",
+        "start": to_local(item["start"], local_tz),
+        "end": to_local(item["end"], local_tz),
+        "all_day": "date" in item["start"],
+    }
+
+
+def update_event(
+    event_id: str, title: str | None, start: dt.datetime | None, end: dt.datetime | None, time_zone: str | None
+) -> None:
+    changes = {}
+    if title is not None:
+        changes["summary"] = title
+    if start is not None and end is not None:
+        changes["start"] = {"dateTime": start.isoformat(), "timeZone": time_zone}
+        changes["end"] = {"dateTime": end.isoformat(), "timeZone": time_zone}
+    response = one_event(
+        "PATCH",
+        event_id,
+        "Couldn't reach Google Calendar, so the event may not have been changed.",
+        params={"fields": "id"},
+        json=changes,
+    )
+    if response.status_code != 200:
+        raise ToolError(f"Google Calendar returned an error ({response.status_code}), so the event was not changed.")
+
+
+def delete_event(event_id: str) -> None:
+    response = one_event(
+        "DELETE", event_id, "Couldn't reach Google Calendar, so the event may not have been deleted."
+    )
+    if response.status_code not in (200, 204):
+        raise ToolError(f"Google Calendar returned an error ({response.status_code}), so the event was not deleted.")
 
 
 def to_local(when: dict, local_tz: ZoneInfo) -> str:

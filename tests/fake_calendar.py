@@ -2,6 +2,9 @@
 import datetime as dt
 from zoneinfo import ZoneInfo
 
+from backend.core.errors import ToolError
+from backend.services.google_calendar import NO_SUCH_EVENT
+
 MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY = range(7)
 
 # id, week (0 is the seven days starting today, 1 the seven after), weekday, start, end, title.
@@ -22,6 +25,8 @@ EVENTS = [
 ]
 
 ADDED = []  # events approved while the server runs, kept in memory only
+CHANGED = {}  # id -> the title, start and end an approved change gave it
+DELETED = set()
 
 
 def add_event(title: str, start: dt.datetime, end: dt.datetime, time_zone: str) -> dict:
@@ -30,19 +35,55 @@ def add_event(title: str, start: dt.datetime, end: dt.datetime, time_zone: str) 
     return event
 
 
-def list_events(start_date: dt.date, end_date: dt.date, local_tz: ZoneInfo, today: dt.date) -> list[dict]:
-    found = []
+def every_event(local_tz: ZoneInfo, today: dt.date) -> list[dict]:
+    events = []
     for event_id, week, weekday, start, end, title in EVENTS:
         day = today + dt.timedelta(days=7 * week + (weekday - today.weekday()) % 7)
-        if not start_date <= day <= end_date:
-            continue
         starts = dt.datetime.combine(day, dt.time.fromisoformat(start), tzinfo=local_tz)
         ends = dt.datetime.combine(day, dt.time.fromisoformat(end), tzinfo=local_tz)
-        found.append((starts, {"id": event_id, "title": title, "start": starts.isoformat(), "end": ends.isoformat()}))
-    for starts, event in ADDED:
-        if start_date <= starts.astimezone(local_tz).date() <= end_date:
-            shown = {**event, "start": starts.astimezone(local_tz).isoformat()}
-            shown["end"] = dt.datetime.fromisoformat(event["end"]).astimezone(local_tz).isoformat()
-            found.append((starts, shown))
-    found.sort(key=lambda pair: pair[0])
-    return [event for _, event in found]
+        events.append({"id": event_id, "title": title, "start": starts.isoformat(), "end": ends.isoformat()})
+    events += [event for _, event in ADDED]
+    events = [{**event, **CHANGED.get(event["id"], {})} for event in events if event["id"] not in DELETED]
+    for event in events:
+        for edge in ("start", "end"):
+            event[edge] = dt.datetime.fromisoformat(event[edge]).astimezone(local_tz).isoformat()
+    return sorted(events, key=lambda event: dt.datetime.fromisoformat(event["start"]))
+
+
+def list_events(start_date: dt.date, end_date: dt.date, local_tz: ZoneInfo, today: dt.date) -> list[dict]:
+    return [
+        event
+        for event in every_event(local_tz, today)
+        if start_date <= dt.datetime.fromisoformat(event["start"]).date() <= end_date
+    ]
+
+
+def get_event(event_id: str, local_tz: ZoneInfo, today: dt.date) -> dict:
+    for event in every_event(local_tz, today):
+        if event["id"] == event_id:
+            return {**event, "all_day": False}
+    raise ToolError(NO_SUCH_EVENT)
+
+
+def update_event(
+    event_id: str, title: str | None, start: dt.datetime | None, end: dt.datetime | None, time_zone: str | None
+) -> None:
+    if event_id in DELETED:
+        raise ToolError(NO_SUCH_EVENT)
+    change = CHANGED.setdefault(event_id, {})
+    if title is not None:
+        change["title"] = title
+    if start is not None and end is not None:
+        change["start"], change["end"] = start.isoformat(), end.isoformat()
+
+
+def delete_event(event_id: str) -> None:
+    if event_id in DELETED:
+        raise ToolError(NO_SUCH_EVENT)
+    DELETED.add(event_id)
+
+
+def reset() -> None:
+    ADDED.clear()
+    CHANGED.clear()
+    DELETED.clear()

@@ -41,7 +41,7 @@ def get_timezone(name: str | None) -> ZoneInfo | None:
         return None
     try:
         return ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError):  # ValueError: malformed names like "../x"
+    except (ZoneInfoNotFoundError, ValueError, OSError):  # ValueError: "../x". OSError: a folder name like "Pacific"
         return None
 
 

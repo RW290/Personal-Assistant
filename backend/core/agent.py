@@ -12,7 +12,7 @@ from backend.core.action_log import ActionLog, action_log
 from backend.core.approvals import Approval, ApprovalQueue, approvals
 from backend.core.config import AGENT_MODEL, ANTHROPIC_API_KEY
 from backend.core.errors import ToolError
-from backend.tools import calendar_tool, calendar_write_tool, gmail_tool
+from backend.tools import calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool
 
 MAX_ROUNDS = 5
 MAX_EARLIER_TURNS = 6
@@ -25,7 +25,12 @@ log = logging.getLogger("assistant")
 
 claude = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
 
-TOOLS = [calendar_tool.CALENDAR_LIST_EVENTS, calendar_write_tool.CALENDAR_ADD_EVENT, gmail_tool.GMAIL_SEARCH]
+TOOLS = [
+    calendar_tool.CALENDAR_LIST_EVENTS,
+    calendar_write_tool.CALENDAR_ADD_EVENT,
+    calendar_change_tool.CALENDAR_CHANGE_EVENT,
+    gmail_tool.GMAIL_SEARCH,
+]
 TOOLS_BY_NAME = {tool["definition"]["name"]: tool for tool in TOOLS}
 TOOL_DEFINITIONS = [tool["definition"] for tool in TOOLS]
 
@@ -34,14 +39,16 @@ SYSTEM_PROMPT = """You are a personal assistant answering a request from the per
 work for. The request was typed, or transcribed from speech, so it may contain small \
 transcription mistakes: go by what they meant.
 
-Right now you can do three things besides answering. You can read their calendar with the \
+Right now you can do four things besides answering. You can read their calendar with the \
 calendar_list_events tool: for any question about their calendar or schedule, call it and \
 answer only from what it returns; never guess or answer from memory. You can search and read \
 their email from the last 7 days with the gmail_search tool: for any question about an email, \
-an order or a delivery, call it and answer only from what it returns. And you can propose a new calendar \
-event with the calendar_add_event tool. Nothing you propose happens until they approve it \
-with a tap in their app, so never say an event was added. You cannot change or delete \
-anything yet, you cannot write or draft an email yet, and you never send anything. If they \
+an order or a delivery, call it and answer only from what it returns. You can propose a new calendar \
+event with the calendar_add_event tool. And you can propose changing or deleting an event that \
+is already on their calendar with the calendar_change_event tool: read the calendar first to \
+find the event and its id. Nothing you propose happens until they approve it with a tap in \
+their app, so never say an event was added, changed or deleted. You cannot change or delete \
+anything else, you cannot write or draft an email yet, and you never send anything. If they \
 ask for that, say in one sentence that you can't do it yet.
 
 You are told the current date, time and time zone, and the dates of the coming days. \

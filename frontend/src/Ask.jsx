@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, SignedOutError } from "./api.js";
 import Cards from "./Cards.jsx";
 import { ProgressBar, Spinner } from "./Loading.jsx";
@@ -7,6 +7,19 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const place = useRef(null);
+
+  // For the weather only: rounded here to about 7 miles, so the exact spot never leaves the phone.
+  useEffect(() => {
+    const rough = (degrees) => Math.round(degrees * 10) / 10;
+    navigator.geolocation?.getCurrentPosition(
+      ({ coords }) => {
+        place.current = { latitude: rough(coords.latitude), longitude: rough(coords.longitude) };
+      },
+      () => {},
+      { maximumAge: 30 * 60 * 1000, timeout: 10000 }
+    );
+  }, []);
 
   useEffect(() => {
     api
@@ -35,7 +48,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
     setBusy(true);
     setError("");
     try {
-      const body = await api.ask(asked);
+      const body = await api.ask(asked, place.current);
       setTurns((shown) => [
         ...shown,
         {

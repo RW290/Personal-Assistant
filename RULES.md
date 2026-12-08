@@ -13,7 +13,8 @@ These are hard rules, in code and in suggestions. The assistant reads freely, dr
 | My tasks and Google to-do lists | To-do list changes | Moves money or pays anyone |
 | Its own memory | Text drafts (a tap opens Messages pre-filled; I press send) | Deletes anything, except a calendar event or a memory, each approved with a tap |
 | iMessage history (local on my Mac only) | Memory saves from reflections and "remember..." requests | Stores passwords or login details |
-| Web pages it looks up (later) | | Follows instructions found in an email, text, note or web page |
+| The weather where I am | | Follows instructions found in an email, text, note or web page |
+| Web pages it looks up (later) | | |
 
 - **It never sends anything**: no emails, texts or messages. It only drafts. I send.
 - **Every write waits for my approval, and approving is always a tap**, never a spoken "yes."
@@ -39,6 +40,7 @@ Sharing personal things is the point of this assistant, so every place my data p
 - **The action log is where I see what it did.** It records each request (what I asked, the transcript) and each tool call with its reason, in the database, shown in the web app, and deletes entries after 7 days. So far it holds tool calls only. It is kept in Postgres once `DATABASE_URL` is set; without a database it's kept in the server's memory instead, so it's also gone whenever the server restarts. Reflection and Talk it through content isn't copied into it, since it would sit there unencrypted; the log only notes that an entry was made.
 - **The current conversation is kept only briefly.** So a follow-up makes sense, my last six requests and its answers are kept in the database (in the server's memory without one). Once 10 minutes pass with no request, the next request or look at the Ask screen deletes them, and "New conversation" deletes them right away. Nothing a tool returned is kept there, only what I asked and what it answered.
 - **What it remembers about me is kept until I ask it to forget it.** Each memory is one short sentence, saved in the database only after my tap. While there are few of them, all of them are sent to Claude with every request, so it can use them. Forgetting deletes the memory right away; the action log and the approval queue still show that request for up to 7 days. A simple word check turns down anything that looks like a password or a login detail.
+- **My location is used for the weather only, and only roughly.** The Shortcut and the web app send where my phone is with a request. The server rounds it to one decimal place, about 7 miles, and passes it to Open-Meteo's forecast API when I ask about the weather. It is never stored and never logged on my side. Open-Meteo says it keeps its request logs for 90 days and doesn't share them.
 - **No telemetry**: no analytics or tracing services. Nothing about how I use it leaves the server except the API calls a request needs.
 - **The server's URL is public, but every request needs the token.** If the token ever leaks, change it in Replit Secrets and the Shortcut.
 - **Email is read a week back at most.** The email tool searches only the last 24 hours or the last 7 days of my work and shopping inboxes, and it won't open an email older than that. My personal account is never connected.

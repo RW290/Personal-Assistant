@@ -18,9 +18,9 @@
 - **To-do lists**: keeps my Google to-do lists current, with every change waiting for my approval.
 - **People memory**: remembers people, what I've told it about them and how they connect to me.
 - **Commitments and reminders**: notices things I said I'd do and reminds me.
-- **Morning briefing**: a short spoken summary each morning: the weather, today's calendar and open commitments.
+- **Morning briefing**: a short summary when I ask for it: the weather where I am, today's calendar and, later, open commitments.
 
-I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, and remembering what I tell it are built; the rest is on the way.
+I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, remembering what I tell it, and a briefing with the weather and today's calendar are built; the rest is on the way.
 
 ## How I use it
 
@@ -40,7 +40,7 @@ The full rules are in [RULES.md](RULES.md).
 
 The core is my own agent loop on Claude's Messages API, with no agent framework: tool calling, an approval queue and an action log, written with Claude Code and reviewed by me line by line. Later the same agent is rebuilt in LangGraph and compared with mine on the same evals.
 
-Python and FastAPI, a React web app, Postgres, ElevenLabs for speech, hosted on Replit.
+Python and FastAPI, a React web app, Postgres, ElevenLabs for speech, hosted on Replit. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 
 ## Get started
 

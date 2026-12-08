@@ -93,6 +93,7 @@ MESSAGES_DRAFT = {
     "summarize": summarize,
     "run": ready,
     "kind": lambda write: "text",
+    "review": lambda write: {"to": write["to_name"], "text": write["text"]},
     "is_write": True,
     "label": "Draft a text",
     "service": "Messages",

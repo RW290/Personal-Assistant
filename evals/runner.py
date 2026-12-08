@@ -30,8 +30,14 @@ class Meter:
         self.calls = []
 
     def create(self, **request):
+        return self.timed(self.client.messages.create, request)
+
+    def parse(self, **request):
+        return self.timed(self.client.messages.parse, request)
+
+    def timed(self, call, request):
         started = time.monotonic()
-        response = self.client.messages.create(**request)
+        response = call(**request)
         usage = response.usage
         tokens = {
             "input": usage.input_tokens,

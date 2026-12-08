@@ -93,3 +93,47 @@ class Drafts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SelfReview(unittest.TestCase):
+    def test_a_draft_the_review_sends_back_is_fixed_before_it_waits(self):
+        from tests.fake_model import review
+
+        queue = ApprovalQueue()
+        model = FakeModel([tool_call("gmail_draft", draft(body="Hi Priya,\n\nMonday at 10 works.\n\nSam")),
+                           tool_call("gmail_draft", draft(), call_id="toolu_test_2")])
+        model.reviews = [review(False, "The user said 9:30, not 10."), review(True)]
+
+        run("Reply to Priya that Monday at 9:30 works", model, queue)
+
+        sent_back = model.requests[2]["messages"][-1]["content"][0]
+        self.assertTrue(sent_back["is_error"])
+        self.assertIn("The user said 9:30, not 10.", sent_back["content"])
+        (item,) = queue.list()
+        self.assertIn("9:30", item.arguments["body"])
+
+    def test_after_two_rounds_of_fixes_the_draft_waits_anyway(self):
+        from tests.fake_model import review
+
+        queue = ApprovalQueue()
+        model = FakeModel([tool_call("gmail_draft", draft(), call_id=f"toolu_test_{n}") for n in range(3)])
+        model.reviews = [review(False, "Too long."), review(False, "Still too long.")]
+
+        run("Reply to Priya", model, queue)
+
+        self.assertEqual(len(queue.list()), 1)
+        self.assertEqual(model.reviews, [])
+
+    def test_a_review_that_cant_run_doesnt_block_the_draft(self):
+        import anthropic
+        import httpx
+
+        queue = ApprovalQueue()
+        model = FakeModel([tool_call("gmail_draft", draft())])
+
+        def broken(**request):
+            raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
+
+        model.parse = broken
+        run("Reply to Priya", model, queue)
+        self.assertEqual(len(queue.list()), 1)

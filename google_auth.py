@@ -11,7 +11,13 @@ from errors import ToolError
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
-SCOPES = ["https://www.googleapis.com/auth/calendar.events.owned"]
+CALENDAR = "https://www.googleapis.com/auth/calendar.events.owned"
+GMAIL_READ_ONLY = "https://www.googleapis.com/auth/gmail.readonly"
+# What each Google account is asked for at sign-in. My personal account is never signed in.
+ACCOUNTS = {
+    "work": {"scopes": [CALENDAR, GMAIL_READ_ONLY], "env_name": "GOOGLE_REFRESH_TOKEN"},
+    "shopping": {"scopes": [GMAIL_READ_ONLY], "env_name": "GOOGLE_SHOPPING_REFRESH_TOKEN"},
+}
 
 SIGN_IN_AGAIN = (
     "Google sign-in has expired or was revoked, so the calendar can't be reached. Calling the tool again "
@@ -26,17 +32,17 @@ http = httpx.Client(timeout=10)
 # httpx logs every address it calls, and Google's addresses hold the dates that were asked about.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
-_access = {"token": "", "expires_at": 0.0}
+_access = {}
 
 
-def signin_url(client_id: str, redirect_uri: str, state: str, verifier: str) -> str:
+def signin_url(client_id: str, redirect_uri: str, state: str, verifier: str, scopes: list[str]) -> str:
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     return AUTH_URL + "?" + urlencode(
         {
             "client_id": client_id,
             "redirect_uri": redirect_uri,
             "response_type": "code",
-            "scope": " ".join(SCOPES),
+            "scope": " ".join(scopes),
             "access_type": "offline",
             "prompt": "consent",
             "state": state,
@@ -62,8 +68,9 @@ def exchange_code(client_id: str, client_secret: str, code: str, redirect_uri: s
 
 
 def access_token(client_id: str, client_secret: str, refresh_token: str) -> str:
-    if _access["token"] and time.monotonic() < _access["expires_at"]:
-        return _access["token"]
+    kept = _access.get(refresh_token)
+    if kept and time.monotonic() < kept["expires_at"]:
+        return kept["token"]
 
     try:
         response = http.post(
@@ -88,9 +95,11 @@ def access_token(client_id: str, client_secret: str, refresh_token: str) -> str:
         )
 
     body = response.json()
-    _access["token"] = body["access_token"]
-    _access["expires_at"] = time.monotonic() + body.get("expires_in", 3600) - 60
-    return _access["token"]
+    _access[refresh_token] = {
+        "token": body["access_token"],
+        "expires_at": time.monotonic() + body.get("expires_in", 3600) - 60,
+    }
+    return body["access_token"]
 
 
 def error_code(response: httpx.Response) -> str:
@@ -101,4 +110,4 @@ def error_code(response: httpx.Response) -> str:
 
 
 def forget_access_token() -> None:
-    _access["token"] = ""
+    _access.clear()

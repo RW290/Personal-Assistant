@@ -1,4 +1,9 @@
-"""One-time Google sign-in, run on my Mac: python scripts/google_signin.py. Prints a refresh token once; saves nothing."""
+"""One-time Google sign-in, run on my Mac. Prints a refresh token once; saves nothing.
+
+python scripts/google_signin.py                     the work account: calendar, and Gmail read-only
+python scripts/google_signin.py --account shopping  the shopping account: Gmail read-only
+"""
+import argparse
 import http.server
 import os
 import secrets
@@ -34,7 +39,13 @@ class CatchTheReply(http.server.BaseHTTPRequestHandler):
         pass  # the default prints the request line, which holds the sign-in code
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Sign in to one Google account and print its refresh token once.")
+    parser.add_argument("--account", choices=sorted(google_auth.ACCOUNTS), default="work")
+    account = parser.parse_args(argv).account
+    scopes = google_auth.ACCOUNTS[account]["scopes"]
+    env_name = google_auth.ACCOUNTS[account]["env_name"]
+
     load_dotenv()
     client_id = os.environ.get("GOOGLE_CLIENT_ID", "")
     client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "")
@@ -46,9 +57,13 @@ def main() -> None:
     redirect_uri = f"http://127.0.0.1:{server.server_port}"
     state = secrets.token_urlsafe(16)
     verifier = secrets.token_urlsafe(64)
-    url = google_auth.signin_url(client_id, redirect_uri, state, verifier)
+    url = google_auth.signin_url(client_id, redirect_uri, state, verifier, scopes)
 
-    print("Opening the browser. Sign in with the work account and allow it to see and change events on calendars you own.")
+    asks_for = {
+        "work": "see and change events on calendars you own, and read your email",
+        "shopping": "read your email",
+    }[account]
+    print(f"Opening the browser. Sign in with the {account} account and allow it to {asks_for}. Tick every box.")
     print(f"If the browser doesn't open, open this link yourself:\n{url}\n")
     webbrowser.open(url)
 
@@ -72,8 +87,13 @@ def main() -> None:
     if not tokens.get("refresh_token"):
         sys.exit(f"Google gave no refresh token ({tokens.get('error', 'no reason given')}). Run the script again.")
 
+    granted = set(tokens.get("scope", " ".join(scopes)).split())
+    missing = [scope.rsplit("/", 1)[-1] for scope in scopes if scope not in granted]
+    if missing:
+        sys.exit(f"Google signed you in without {', '.join(missing)}: a box was left unticked. Run the script again.")
+
     print("Signed in. This is the refresh token. It is shown once and saved nowhere:\n")
-    print(f"GOOGLE_REFRESH_TOKEN={tokens['refresh_token']}\n")
+    print(f"{env_name}={tokens['refresh_token']}\n")
     print("Paste that line into .env, and the value into Replit Secrets under the same name.")
     print("Then restart the server.")
     print("Treat it like a password: never put it in chat or in the repo, and clear this terminal after.")

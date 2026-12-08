@@ -154,6 +154,14 @@ def read(arguments: GmailInput, local_tz: ZoneInfo, now: dt.datetime) -> str:
     )
 
 
+def cards(result: str) -> list[dict]:
+    found = json.loads(result)
+    return [
+        {"kind": "email", **{key: email[key] for key in ("id", "account", "from", "subject", "date", "snippet")}}
+        for email in found.get("emails", [found])
+    ]
+
+
 def run(arguments: GmailInput, local_tz: ZoneInfo, now: dt.datetime) -> str:
     if arguments.action == "read":
         return read(arguments, local_tz, now)
@@ -178,6 +186,7 @@ GMAIL_SEARCH = {
     },
     "input_model": GmailInput,
     "run": run,
+    "cards": cards,
     "is_write": False,
     "label": "Look at your email",
     "service": SERVICE,

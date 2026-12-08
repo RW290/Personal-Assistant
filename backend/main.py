@@ -112,6 +112,7 @@ def reply(request: Request, asked: str, result: dict) -> dict:
         "tool_calls": result["tool_calls"],
         "rounds": result["rounds"],
         "waiting": result["waiting"],
+        "cards": result["cards"],
     }
 
 

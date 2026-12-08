@@ -16,6 +16,7 @@ from backend.tools import calendar_tool, calendar_write_tool, gmail_tool
 
 MAX_ROUNDS = 5
 MAX_EARLIER_TURNS = 6
+MAX_CARDS = 20
 MAX_TOKENS = 1024
 RETRY_MAX_TOKENS = 4096
 DAYS_LISTED = 14
@@ -241,6 +242,7 @@ def run_agent(
         messages.append({"role": "assistant", "content": turn["answer"]})
     messages.append({"role": "user", "content": request})
     tool_calls = []
+    cards = []
 
     for round_number in range(1, MAX_ROUNDS + 1):
         response = ask_model(client, system, messages)
@@ -253,7 +255,13 @@ def run_agent(
             answer = "\n".join(block.text for block in response.content if block.type == "text").strip()
             if not answer:
                 raise AgentError("empty_answer", "Claude finished without saying anything.")
-            return {"answer": answer, "tool_calls": tool_calls, "rounds": round_number, "waiting": []}
+            return {
+                "answer": answer,
+                "tool_calls": tool_calls,
+                "rounds": round_number,
+                "waiting": [],
+                "cards": cards[:MAX_CARDS],
+            }
 
         # Claude's reply goes back exactly as it came, thinking blocks included.
         messages.append({"role": "assistant", "content": response.content})
@@ -302,6 +310,10 @@ def run_agent(
                 log.info("agent: queued %s for approval", call.name)
             else:
                 log.info("agent: ran %s, %d characters back", call.name, len(content))
+                shown = {(card["kind"], card["id"]) for card in cards}
+                cards += [
+                    card for card in TOOLS_BY_NAME[call.name]["cards"](content) if (card["kind"], card["id"]) not in shown
+                ]
             tool_calls.append({"tool": call.name, "arguments": call.input, "ok": not problem})
             results.append(
                 {"type": "tool_result", "tool_use_id": call.id, "content": content, "is_error": bool(problem)}
@@ -315,6 +327,7 @@ def run_agent(
                 "tool_calls": tool_calls,
                 "rounds": round_number,
                 "waiting": [item.id for item in waiting],
+                "cards": cards[:MAX_CARDS],
             }
         messages.append({"role": "user", "content": results})
 

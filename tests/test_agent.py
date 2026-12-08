@@ -49,7 +49,7 @@ class AnswersDirectly(unittest.TestCase):
         result = run("What can you do?", model)
 
         self.assertEqual(
-            result, {"answer": "I can read your calendar.", "tool_calls": [], "rounds": 1, "waiting": []}
+            result, {"answer": "I can read your calendar.", "tool_calls": [], "rounds": 1, "waiting": [], "cards": []}
         )
         self.assertEqual(len(model.requests), 1)
 

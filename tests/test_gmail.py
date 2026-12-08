@@ -145,6 +145,12 @@ class Searching(unittest.TestCase):
         self.assertIs(result["truncated"], True)
         self.assertEqual(len(result["emails"]), 1)
 
+    def test_the_whole_inbox_query_finds_every_recent_email_whatever_words_it_holds(self):
+        found = call(a_search(gmail_tool.WHOLE_INBOX))
+
+        self.assertEqual(len(found["emails"]), 5)
+        self.assertIn(gmail_tool.WHOLE_INBOX, GMAIL_SEARCH["definition"]["description"])
+
     def test_nothing_found_is_an_empty_list_not_an_error(self):
         self.assertEqual(call(a_search("zeppelin")), {"emails": [], "truncated": False})
 

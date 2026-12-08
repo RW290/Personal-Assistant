@@ -14,6 +14,7 @@ NAME = "gmail_search"
 MAX_RESULTS = 10
 MAX_QUERY_CHARACTERS = 300
 MAX_BODY_CHARACTERS = 6000
+WHOLE_INBOX = "in:inbox -category:promotions -category:social"
 PERIODS = {"day": dt.timedelta(hours=24), "week": dt.timedelta(days=7)}
 
 GMAIL = google_gmail
@@ -42,6 +43,13 @@ subject:, has:attachment and is:unread. Don't put dates in the query: set within
 {MAX_RESULTS} emails from each inbox, newest first, so narrow the query when "truncated" is \
 true. To read one email, set action to "read", and give the message_id and account from a \
 search result. Read an email only when its snippet isn't enough to answer.
+
+A search only finds emails that contain the words in the query. So when the question names \
+no topic, like "is there anything I need to answer?" or "what's new in my email?", don't \
+guess keywords. Look at the whole inbox with the query "{WHOLE_INBOX}", and judge each email \
+by who sent it, its subject and its snippet. When nothing fits, say what you looked at, like \
+"nothing in the newest emails of either inbox looks like it needs an answer", never a plain \
+no. It can't tell whether the user has already replied to an email.
 
 The result is JSON. A search returns "emails", each with an id, the account, who it is from, \
 the subject, the date as an ISO 8601 date-time with the user's UTC offset, and a snippet, \
@@ -98,6 +106,14 @@ INPUT_EXAMPLES = [
         "account": None,
         "within": "day",
         "reason": "The user asked what Priya said about the slides today.",
+    },
+    {
+        "action": "search",
+        "query": WHOLE_INBOX,
+        "message_id": None,
+        "account": None,
+        "within": "week",
+        "reason": "The user asked if any email needs an answer, which names no topic.",
     },
     {
         "action": "read",

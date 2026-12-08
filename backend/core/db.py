@@ -110,8 +110,10 @@ CREATE TABLE IF NOT EXISTS items (
     kind text NOT NULL,
     text text NOT NULL,
     person_id text,
+    url text NOT NULL DEFAULT '',
     time timestamptz NOT NULL
 );
+ALTER TABLE items ADD COLUMN IF NOT EXISTS url text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS ledger (
     id text PRIMARY KEY,
     person_id text NOT NULL,

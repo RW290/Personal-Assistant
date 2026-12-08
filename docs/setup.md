@@ -98,6 +98,13 @@ Set `VOICE_MODE=agent` so spoken requests go through the agent loop. Add the web
 2. Set `WEB_SEARCH=on` in `.env` and in Replit Secrets (the published app too), and restart.
 3. Ask something only the web knows, like "when does the library open today?". The Activity screen shows each search as "Searched the web for ...". Each search costs a little on top of the tokens.
 
+## 9. Save from the web (optional)
+
+1. In the Anthropic Console, an admin turns web fetch on for the organization, as for web search.
+2. Set `WEB_FETCH=on` in `.env` and in Replit Secrets (the published app too), and restart.
+3. Make a second Shortcut that shows in the Share Sheet and accepts URLs. Its one step is **Get Contents of URL**: `POST https://<your-app>/ask`, Request Body **JSON**, with `text` set to `Save this page: ` followed by the Shortcut Input, `timezone` set to your time zone, and header `X-Assistant-Token`: your token. Then **Show Notification** with the `message` it returns.
+4. In Safari, tap Share and pick the Shortcut, or type "save this page" with a link on the Ask screen. The proposal waits on Approvals. "What pages did I save?" lists them.
+
 ## What assumes it's me
 
 Nothing in the code holds my real details, but a few defaults are mine. Change them for yourself:

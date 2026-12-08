@@ -19,7 +19,7 @@ NOW = dt.datetime(2026, 3, 4, 14, 30, tzinfo=NEW_YORK)
 
 
 def change(action, **fields) -> dict:
-    blank = {"kind": "", "text": "", "person_id": "", "item_id": "", "debt_id": "", "direction": "", "amount": "",
+    blank = {"kind": "", "text": "", "url": "", "person_id": "", "item_id": "", "debt_id": "", "direction": "", "amount": "",
              "what": "", "day": ""}
     return {"action": action, **blank, **fields, "reason": "The user asked."}
 

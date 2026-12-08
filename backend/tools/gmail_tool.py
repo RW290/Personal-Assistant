@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-import google_gmail
-from errors import ToolError
+from backend.core.errors import ToolError
+from backend.services import google_gmail
 
 NAME = "gmail_search"
 MAX_RESULTS = 10

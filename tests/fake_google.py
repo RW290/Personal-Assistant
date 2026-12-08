@@ -4,7 +4,7 @@ import datetime as dt
 from urllib.parse import parse_qs
 import httpx
 
-import google_auth
+from backend.services import google_auth
 
 
 class FakeGoogle:

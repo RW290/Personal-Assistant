@@ -9,14 +9,12 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-import agent
-import config
-import gmail_tool
-import google_auth
-import google_gmail
-from action_log import ActionLog
-from approvals import ApprovalQueue
-from errors import ToolError
+from backend.core import agent, config
+from backend.core.action_log import ActionLog
+from backend.core.approvals import ApprovalQueue
+from backend.core.errors import ToolError
+from backend.services import google_auth, google_gmail
+from backend.tools import gmail_tool
 from tests.fake_google import FakeGoogle, gmail_message
 from tests.fake_model import FakeModel, answer, tool_call
 

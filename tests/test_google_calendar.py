@@ -10,14 +10,12 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-import agent
-import calendar_tool
-import config
-import google_auth
-import google_calendar
-from action_log import ActionLog
-from calendar_tool import ListEventsInput
-from errors import ToolError
+from backend.core import agent, config
+from backend.core.action_log import ActionLog
+from backend.core.errors import ToolError
+from backend.services import google_auth, google_calendar
+from backend.tools import calendar_tool
+from backend.tools.calendar_tool import ListEventsInput
 from tests.fake_google import FakeGoogle, all_day, timed
 from tests.fake_model import FakeModel, answer, tool_call
 

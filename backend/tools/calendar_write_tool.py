@@ -5,9 +5,9 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-import calendar_tool
-from errors import ToolError
-from task_parser import get_timezone
+from backend.core.errors import ToolError
+from backend.services.task_parser import get_timezone
+from backend.tools import calendar_tool
 
 NAME = "calendar_add_event"
 MAX_MINUTES = 24 * 60

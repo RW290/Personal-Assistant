@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-import config
+from backend.core import config
 
 
 class RequiredEnvironmentTests(unittest.TestCase):

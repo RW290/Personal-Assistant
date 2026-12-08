@@ -5,9 +5,9 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
-import agent
-import main
-from config import ASSISTANT_TOKEN
+from backend import main
+from backend.core import agent
+from backend.core.config import ASSISTANT_TOKEN
 from tests.fake_model import FakeModel, answer, tool_call
 
 SIGNED_IN = {"X-Assistant-Token": ASSISTANT_TOKEN}

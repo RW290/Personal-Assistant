@@ -81,7 +81,7 @@ Make a Shortcut and put it on the Action button (Settings > Action Button > Shor
    - `timezone`: your time zone, like `America/Los_Angeles`;
    - `latitude` and `longitude`: from the location (optional);
    - header `X-Assistant-Token`: your token.
-4. **Get Dictionary Value** `title` and `message`, then **Show Notification** with them, and **Open URLs** with `link` to jump to the web app.
+4. **Get Dictionary Value** `title` and `message`, then **Show Notification** with them, and **Open URLs** with `app_url` (when there is one) to jump to the web app.
 
 Set `VOICE_MODE=agent` so spoken requests go through the agent loop. Add the web app to your home screen from Safari (Share > Add to Home Screen) to approve changes with a tap.
 

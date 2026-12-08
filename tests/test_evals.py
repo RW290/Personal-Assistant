@@ -68,6 +68,27 @@ class TestGrade(unittest.TestCase):
 
 
 class TestRunAll(unittest.TestCase):
+    def test_errors_are_kept_apart_and_runs_repeat(self):
+        model = FakeModel([answer("Hi."), answer("Hi.")])
+        results = runner.run_all(model, now=NOW, only="help", runs=2, say=lambda line: None)
+        self.assertEqual([r["run"] for r in results], [1, 2])
+        broken = FakeModel([])
+        broken.create = lambda **request: (_ for _ in ()).throw(runner.agent.AgentError("api_unreachable", "x"))
+        failed = runner.run_all(broken, now=NOW, only="help", say=lambda line: None)
+        self.assertEqual(failed[0]["error"], "api_unreachable")
+        self.assertIn("Errors (timeouts, API errors), not counted above: 1", runner.summary(results + failed))
+        self.assertIn("Passed every one of 2 run(s): 1 of 1 cases", runner.summary(results + failed))
+
+    def test_save_writes_a_dated_file(self):
+        import json, tempfile
+        from pathlib import Path
+        model = FakeModel([answer("Hi.")])
+        results = runner.run_all(model, now=NOW, only="help", say=lambda line: None)
+        with tempfile.TemporaryDirectory() as folder:
+            path = runner.save(results, Path(folder), "claude-haiku-5-5", "abc123", NOW)
+            saved = json.loads(path.read_text())
+        self.assertEqual((path.name, saved["commit"], len(saved["results"])), ("2026-03-04-0900.json", "abc123", 1))
+
     def test_runs_through_the_loop_and_puts_the_fakes_back(self):
         emails, events, tasks = len(fake_gmail.EMAILS), len(fake_calendar.EVENTS), len(fake_tasks.START)
         model = FakeModel([

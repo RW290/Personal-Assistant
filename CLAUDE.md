@@ -1,8 +1,10 @@
 # Personal Assistant: how to work with me
 
-The plan (what this is, the core, status, milestones, stack, trust rules, privacy, design) lives in README.md, the only place it's written down. It's pulled in here:
+README.md is a short, normal project README: what this is, what works today, the trust rules, the privacy rules, how the built parts work, the stack in use and how to run it. It's pulled in here:
 
 @README.md
+
+The full plan (milestones and how each is tested, the memory design, evals, what comes later, open questions) is not in this repo. It lives in my project log, a Claude Doc named "Ryan's Project Log", in the tab "Plan and roadmap" under "Personal Assistant". Read it with the docs tools before building anything new or changing the plan. If you can't reach it, say so and ask me instead of guessing.
 
 This file holds only how I want you to work.
 
@@ -13,14 +15,15 @@ This file holds only how I want you to work.
 - No comments in code, unless one is truly needed, and then one line at most. Explain the code to me in the chat or the pull request instead.
 - When I'm debugging, give me a hint first, not the full fix.
 - Python 3. Simplest solution first, with plain lists and dicts. Keep dependencies small. No agent frameworks (LangChain etc.) in my own loop; LangGraph comes in at Milestone 3, for the side-by-side rebuild.
-- Small, working steps. After each milestone, help me write a 4-line write-up: the problem, what I tried, numbers before and after, what's next.
-- Build the core first. Don't build toward anything in README's "Later, not core" until the core is done.
+- Small, working steps. After each milestone, help me write a 4-line write-up for the plan: the problem, what I tried, numbers before and after, what's next.
+- Build the core first. Don't build toward anything in the plan's "Later, not core" until the core is done.
 - The trust rules and privacy rules in README.md are hard rules: never break them, in code or in suggestions.
 - Never put API keys in code. They live in `.env` locally (listed in `.gitignore`) and in Replit Secrets when deployed. Never commit `.env`.
 
 ## Keeping things current
-- Whenever we change the plan (a decision, a model or tool choice, a milestone, the scope), write it into README.md in the same change. Change this file only when how I want you to work changes.
-- Keep README's Status section current: update it in the same change whenever something is finished, merged, or the next step changes.
+- Whenever we change the plan (a decision, a model or tool choice, a milestone, the scope), write it into the "Plan and roadmap" tab of my project log, and tell me you did. Change this file only when how I want you to work changes.
+- Keep README.md short. It changes when what is built, how it works, a rule or how to run it changes. Details, history and anything forward-looking go in the project log, not here.
+- Keep README's Status section current, in a few lines: update it in the same change whenever something is finished, merged, or the next step changes.
 - Keep the GitHub repo description and topics in sync with the plan too. Both describe the finished assistant, not what works today. The description is mostly what it does, then a short list of the main tools (Claude, LangGraph, and so on), in 350 characters at most. The topics name the main tools and techniques (langgraph, rag, pwa, and so on), up to 20. Whenever a plan change affects either, update it in the same change with `gh repo edit` (`--description`, `--add-topic`, `--remove-topic`). I've okayed these updates, so no need to ask first.
 - Keep `docs/privacy.md` true. It's the privacy policy Google's sign-in screen links to: whenever the plan changes which Google data it uses or where that data goes, update it in the same change.
 - Commit freely, but always on a new branch with a pull request into `main`, so I can review it on GitHub. Never push to `main` directly; I merge. The repo is public: check every commit for secrets before pushing.

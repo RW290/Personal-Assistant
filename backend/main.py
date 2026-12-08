@@ -8,8 +8,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.core.agent import MAX_EARLIER_TURNS, AgentError, run_agent
+from backend.core.agent import AgentError, run_agent
 from backend.core.config import ASSISTANT_TOKEN, VOICE_MODE
+from backend.core.conversation import conversation
 from backend.services.speech import TranscriptionError, transcribe
 from backend.services.task_parser import (
     DEFAULT_TIMEZONE,
@@ -24,7 +25,6 @@ from backend.webapp import router as web_router
 
 MAX_AUDIO_BYTES = 25 * 1024 * 1024  # a minute of iPhone audio is about 1 MB
 MAX_ASK_CHARACTERS = 2000
-MAX_EARLIER_CHARACTERS = 6000
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("assistant")
@@ -90,8 +90,33 @@ def answer_title(result: dict) -> str:
     return "\u2713 Waiting for your tap" if result["waiting"] else "\u2713 Answer"
 
 
+def app_link(request: Request, result: dict) -> str | None:
+    if result["waiting"]:
+        screen = "approvals"
+    elif result["answer"].rstrip().endswith("?"):
+        screen = "ask"
+    else:
+        return None
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+    return f"{scheme}://{request.headers['host']}/app/?screen={screen}"
+
+
+def reply(request: Request, asked: str, result: dict) -> dict:
+    turn = conversation.add(asked, result["answer"], answer_title(result), result["waiting"])
+    return {
+        "ok": True,
+        "id": turn["id"],
+        "title": turn["title"],
+        "message": result["answer"],
+        "app_url": app_link(request, result),
+        "tool_calls": result["tool_calls"],
+        "rounds": result["rounds"],
+        "waiting": result["waiting"],
+    }
+
+
 @app.post("/voice")
-def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
+def voice(request: Request, file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
     local_tz = get_timezone(timezone)
     if local_tz is None:
         raise HTTPException(400, f"Unknown time zone {timezone!r}.")
@@ -109,25 +134,17 @@ def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
         raise HTTPException(400, "I didn't hear anything.")
 
     if VOICE_MODE == "agent":
+        earlier = conversation.list()
         try:
-            result = run_agent(transcript, local_tz)
+            result = run_agent(transcript, local_tz, earlier=earlier)
         except AgentError as e:
             log.error("voice: the agent failed: %s", e.kind)  # the code only: the message can hold content
             raise HTTPException(502, str(e))
         log.info(
-            "voice: %d bytes of audio, %d characters, %d rounds, %d tool calls",
-            len(audio), len(transcript), result["rounds"], len(result["tool_calls"]),
+            "voice: %d bytes of audio, %d characters, %d earlier turns, %d rounds, %d tool calls",
+            len(audio), len(transcript), len(earlier), result["rounds"], len(result["tool_calls"]),
         )
-        return {
-            "ok": True,
-            "title": answer_title(result),
-            "message": result["answer"],
-            "app_url": None,
-            "transcript": transcript,
-            "tool_calls": result["tool_calls"],
-            "rounds": result["rounds"],
-            "waiting": result["waiting"],
-        }
+        return {**reply(request, transcript, result), "transcript": transcript}
 
     try:
         task = finish_task(parse_task(transcript, local_tz), local_tz)
@@ -147,19 +164,13 @@ def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
     }
 
 
-class Turn(BaseModel):
-    asked: str
-    answer: str
-
-
 class Ask(BaseModel):
     text: str
     timezone: str = DEFAULT_TIMEZONE
-    earlier: list[Turn] = []
 
 
 @app.post("/ask")
-def ask(body: Ask):
+def ask(request: Request, body: Ask):
     local_tz = get_timezone(body.timezone)
     if local_tz is None:
         raise HTTPException(400, f"Unknown time zone {body.timezone!r}.")
@@ -168,12 +179,8 @@ def ask(body: Ask):
         raise HTTPException(400, "There's no request to answer.")
     if len(text) > MAX_ASK_CHARACTERS:
         raise HTTPException(413, "That request is too long.")
-    earlier = [turn.model_dump() for turn in body.earlier[-MAX_EARLIER_TURNS:]]
-    if any(not turn["asked"].strip() or not turn["answer"].strip() for turn in earlier):
-        raise HTTPException(400, "An earlier part of this conversation is empty. Start a new one.")
-    if sum(len(turn["asked"]) + len(turn["answer"]) for turn in earlier) > MAX_EARLIER_CHARACTERS:
-        raise HTTPException(413, "That conversation is too long. Start a new one.")
 
+    earlier = conversation.list()
     try:
         result = run_agent(text, local_tz, earlier=earlier)
     except AgentError as e:
@@ -185,14 +192,7 @@ def ask(body: Ask):
         "ask: %d characters in, %d out, %d earlier turns, %d rounds, %d tool calls",
         len(text), len(result["answer"]), len(earlier), result["rounds"], len(result["tool_calls"]),
     )
-    return {
-        "ok": True,
-        "title": answer_title(result),
-        "message": result["answer"],
-        "tool_calls": result["tool_calls"],
-        "rounds": result["rounds"],
-        "waiting": result["waiting"],
-    }
+    return reply(request, text, result)
 
 
 app.include_router(web_router)

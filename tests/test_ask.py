@@ -16,6 +16,7 @@ SIGNED_IN = {"X-Assistant-Token": ASSISTANT_TOKEN}
 class Ask(unittest.TestCase):
     def setUp(self):
         self.server = TestClient(main.app)
+        main.conversation.clear()
 
     def use_model(self, replies: list) -> FakeModel:
         model = FakeModel(replies)
@@ -63,18 +64,15 @@ class Ask(unittest.TestCase):
         self.assertIn("America/Los_Angeles", model.requests[0]["system"][1]["text"])
         self.assertIn("Dinner with Alex Moreau", model.requests[1]["messages"][2]["content"][0]["content"])
 
-    def test_a_follow_up_sends_the_earlier_turns_to_the_model(self):
-        model = self.use_model([answer("Lunch on Friday at noon, then.")])
+    def test_a_follow_up_carries_the_earlier_request_and_answer(self):
+        model = self.use_model([answer("What time?"), answer("Lunch on Friday at noon, then.")])
 
-        response = self.server.post(
-            "/ask",
-            json={"text": "At noon", "earlier": [{"asked": "Put lunch on Friday", "answer": "What time?"}]},
-            headers=SIGNED_IN,
-        )
+        self.server.post("/ask", json={"text": "Put lunch on Friday"}, headers=SIGNED_IN)
+        response = self.server.post("/ask", json={"text": "At noon"}, headers=SIGNED_IN)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            model.requests[0]["messages"],
+            model.requests[1]["messages"],
             [
                 {"role": "user", "content": "Put lunch on Friday"},
                 {"role": "assistant", "content": "What time?"},
@@ -82,39 +80,20 @@ class Ask(unittest.TestCase):
             ],
         )
 
-    def test_a_conversation_that_is_too_long_is_refused_before_the_model_is_asked(self):
-        model = self.use_model([])
-        long_turn = {"asked": "x" * main.MAX_EARLIER_CHARACTERS, "answer": "y"}
+    def test_a_request_that_fails_is_not_remembered(self):
+        model = self.use_model([answer(""), answer("Hello.")])
 
-        response = self.server.post("/ask", json={"text": "And?", "earlier": [long_turn]}, headers=SIGNED_IN)
+        self.server.post("/ask", json={"text": "A request that goes wrong"}, headers=SIGNED_IN)
+        self.server.post("/ask", json={"text": "Hi"}, headers=SIGNED_IN)
 
-        self.assertEqual(response.status_code, 413)
-        self.assertEqual(model.requests, [])
-
-    def test_an_empty_earlier_turn_is_refused(self):
-        model = self.use_model([])
-
-        response = self.server.post(
-            "/ask", json={"text": "And?", "earlier": [{"asked": "Hi", "answer": " "}]}, headers=SIGNED_IN
-        )
-
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(model.requests, [])
-
-    def test_an_earlier_turn_in_the_wrong_shape_is_refused(self):
-        self.use_model([])
-        response = self.server.post("/ask", json={"text": "And?", "earlier": ["What time?"]}, headers=SIGNED_IN)
-        self.assertEqual(response.status_code, 422)
+        self.assertEqual(model.requests[1]["messages"], [{"role": "user", "content": "Hi"}])
 
     def test_the_server_log_gets_the_count_of_earlier_turns_and_none_of_their_words(self):
-        self.use_model([answer("Noon it is.")])
+        self.use_model([answer("What time?"), answer("Noon it is.")])
+        self.server.post("/ask", json={"text": "Put lunch on Friday"}, headers=SIGNED_IN)
 
         with self.assertLogs("assistant", level="INFO") as logged:
-            self.server.post(
-                "/ask",
-                json={"text": "At noon", "earlier": [{"asked": "Put lunch on Friday", "answer": "What time?"}]},
-                headers=SIGNED_IN,
-            )
+            self.server.post("/ask", json={"text": "At noon"}, headers=SIGNED_IN)
 
         everything = "\n".join(logged.output)
         self.assertIn("1 earlier turns", everything)

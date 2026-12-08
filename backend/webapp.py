@@ -12,6 +12,7 @@ from backend.core.action_log import action_log
 from backend.core.agent import run_approved
 from backend.core.approvals import AlreadyDecided, Approval, NotFound, Status, approvals
 from backend.core.config import ASSISTANT_TOKEN
+from backend.core.conversation import conversation
 
 SESSION_COOKIE = "assistant_session"
 SESSION_SECONDS = 14 * 24 * 3600  # two weeks; Face ID passkeys in Milestone 4 make this shorter
@@ -73,6 +74,21 @@ def list_approvals(status: Status | None = None) -> list[Approval]:
 @router.get("/actions")
 def list_actions() -> list[dict]:
     return action_log.list()
+
+
+@router.get("/conversation")
+def show_conversation() -> list[dict]:
+    return [
+        {"id": turn["id"], "asked": turn["asked"], "title": turn["title"], "message": turn["answer"],
+         "waiting": turn["waiting"]}
+        for turn in conversation.list()
+    ]
+
+
+@router.post("/conversation/clear")
+def clear_conversation() -> list:
+    conversation.clear()
+    return []
 
 
 @router.post("/approvals/{approval_id}/approve")

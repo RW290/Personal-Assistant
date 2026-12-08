@@ -6,7 +6,8 @@ async function request(path, options = {}) {
   const response = await fetch(path, {
     credentials: "same-origin",
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
+    // A recording goes as a form, and the browser sets that header itself.
+    headers: options.body instanceof FormData ? {} : { "Content-Type": "application/json", ...options.headers },
   });
   const body = await response.json().catch(() => ({}));
   if (response.status === 401) throw new SignedOutError(body.detail ?? "Signed out");
@@ -26,6 +27,11 @@ export const api = {
   actions: () => request("/api/actions"),
   ask: (text, place) =>
     post("/ask", { text, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...place }),
+  transcribe: (recording, name) => {
+    const form = new FormData();
+    form.append("file", recording, name);
+    return request("/transcribe", { method: "POST", body: form });
+  },
   conversation: () => request("/api/conversation"),
   newConversation: () => post("/api/conversation/clear"),
 };

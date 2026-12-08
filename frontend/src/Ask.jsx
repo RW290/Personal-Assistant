@@ -7,7 +7,20 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [writing, setWriting] = useState(false);
   const place = useRef(null);
+  const recorder = useRef(null);
+  const open = useRef(true);
+  const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+      recorder.current?.stream.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
 
   // For the weather only: rounded here to about 7 miles, so the exact spot never leaves the phone.
   useEffect(() => {
@@ -39,6 +52,44 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
       if (e instanceof SignedOutError) onSignedOut();
       else setError(e.message);
     }
+  }
+
+  async function speak() {
+    if (recording) {
+      recorder.current.stop();
+      return;
+    }
+    setError("");
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setError("The microphone is off for this app. Allow it in your browser's settings, or type instead.");
+      return;
+    }
+    const pieces = [];
+    const made = new MediaRecorder(stream);
+    made.ondataavailable = (event) => pieces.push(event.data);
+    made.onstop = async () => {
+      stream.getTracks().forEach((track) => track.stop());
+      if (!open.current) return;
+      setRecording(false);
+      setWriting(true);
+      try {
+        const kind = made.mimeType || "audio/mp4";
+        const name = kind.includes("webm") ? "recording.webm" : "recording.m4a";
+        const body = await api.transcribe(new Blob(pieces, { type: kind }), name);
+        setText((typed) => (typed.trim() ? `${typed.trim()} ${body.text}` : body.text));
+      } catch (e) {
+        if (e instanceof SignedOutError) onSignedOut();
+        else setError(e.message);
+      } finally {
+        setWriting(false);
+      }
+    };
+    made.start();
+    recorder.current = made;
+    setRecording(true);
   }
 
   async function submit(event) {
@@ -73,8 +124,8 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
     <>
       <form className="card ask" onSubmit={submit}>
         <p className="muted">
-          Type a request, the same as saying it to the Action button. Anything that changes something waits in
-          Approvals for your tap.
+          Type a request or tap Speak, the same as saying it to the Action button. Anything that changes something
+          waits in Approvals for your tap.
         </p>
         <textarea
           rows={3}
@@ -82,12 +133,28 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <button className="primary" disabled={busy || !text.trim()}>
-          <span className="btn-content">
-            {busy && <Spinner size={15} />}
-            <span>{busy ? "Asking…" : "Ask"}</span>
-          </span>
-        </button>
+        <div className="ask-actions">
+          {canRecord && (
+            <button
+              type="button"
+              className={recording ? "secondary recording" : "secondary"}
+              disabled={busy || writing}
+              onClick={speak}
+            >
+              <span className="btn-content">
+                {writing && <Spinner size={15} />}
+                {recording && <span className="recording-dot" />}
+                <span>{writing ? "Writing it down…" : recording ? "Stop" : "Speak"}</span>
+              </span>
+            </button>
+          )}
+          <button className="primary" disabled={busy || recording || writing || !text.trim()}>
+            <span className="btn-content">
+              {busy && <Spinner size={15} />}
+              <span>{busy ? "Asking…" : "Ask"}</span>
+            </span>
+          </button>
+        </div>
       </form>
 
       {busy && (

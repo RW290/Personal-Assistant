@@ -573,6 +573,34 @@ button:disabled {
   line-height: 1.5;
 }
 
+.ask-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.ask-actions .primary {
+  flex: 1;
+}
+
+.secondary.recording {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.recording-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: recording-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes recording-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
 .answer {
   white-space: pre-wrap;
   margin: 0;

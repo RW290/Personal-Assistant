@@ -27,3 +27,5 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
 GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "").strip()
+GOOGLE_SHOPPING_REFRESH_TOKEN = os.environ.get("GOOGLE_SHOPPING_REFRESH_TOKEN", "").strip()
+

@@ -8,6 +8,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from action_log import action_log
 from approvals import AlreadyDecided, Approval, DemoApprovals, NotFound, Status
 from config import ASSISTANT_TOKEN
 
@@ -67,6 +68,11 @@ def me():
 @router.get("/approvals")
 def list_approvals(status: Status | None = None) -> list[Approval]:
     return approvals.list(status)
+
+
+@router.get("/actions")
+def list_actions() -> list[dict]:
+    return action_log.list()
 
 
 @router.post("/approvals/{approval_id}/approve")

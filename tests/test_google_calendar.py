@@ -15,6 +15,7 @@ import calendar_tool
 import config
 import google_auth
 import google_calendar
+from action_log import ActionLog
 from calendar_tool import ListEventsInput
 from errors import ToolError
 from tests.fake_google import FakeGoogle, all_day, timed
@@ -196,15 +197,16 @@ class ThroughTheToolAndTheLoop(GoogleCase):
         self.assertEqual(len(result["events"]), calendar_tool.MAX_EVENTS)
         self.assertIs(result["truncated"], True)
 
-    def test_an_expired_sign_in_ends_the_request_with_the_clear_error(self):
+    def test_an_expired_sign_in_goes_back_to_the_model_as_a_clear_error(self):
         self.use_google_source(token_reply=EXPIRED)
-        model = FakeModel([tool_call("calendar_list_events", FRIDAY_CALL)])
+        model = FakeModel([tool_call("calendar_list_events", FRIDAY_CALL), answer("Your Google sign-in has expired.")])
 
-        with self.assertRaises(agent.AgentError) as caught:
-            agent.run_agent("What's on Friday?", NEW_YORK, client=model, now=NOW)
+        result = agent.run_agent("What's on Friday?", NEW_YORK, client=model, now=NOW, actions=ActionLog())
 
-        self.assertEqual(caught.exception.kind, "tool_error")
-        self.assertIn("scripts/google_signin.py", str(caught.exception))
+        self.assertEqual(result["answer"], "Your Google sign-in has expired.")
+        (failed,) = model.requests[1]["messages"][-1]["content"]
+        self.assertIs(failed["is_error"], True)
+        self.assertIn("scripts/google_signin.py", failed["content"])
 
 
     def test_the_server_log_holds_no_dates_titles_or_tokens(self):
@@ -212,7 +214,7 @@ class ThroughTheToolAndTheLoop(GoogleCase):
         model = FakeModel([tool_call("calendar_list_events", FRIDAY_CALL), answer("Dinner at 7 pm.")])
 
         with self.assertLogs(level="INFO") as logs:
-            agent.run_agent("What's on Friday?", NEW_YORK, client=model, now=NOW)
+            agent.run_agent("What's on Friday?", NEW_YORK, client=model, now=NOW, actions=ActionLog())
 
         written = "\n".join(logs.output)
         self.assertIn("agent: ran calendar_list_events", written)

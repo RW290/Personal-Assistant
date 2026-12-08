@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from agent import AgentError, run_agent
-from config import ASSISTANT_TOKEN
+from config import ASSISTANT_TOKEN, VOICE_MODE
 from speech import TranscriptionError, transcribe
 from task_parser import (
     DEFAULT_TIMEZONE,
@@ -99,6 +99,26 @@ def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
         raise HTTPException(502, "Couldn't transcribe the recording.")
     if not transcript:
         raise HTTPException(400, "I didn't hear anything.")
+
+    if VOICE_MODE == "agent":
+        try:
+            result = run_agent(transcript, local_tz)
+        except AgentError as e:
+            log.error("voice: the agent failed: %s", e.kind)  # the code only: the message can hold content
+            raise HTTPException(502, str(e))
+        log.info(
+            "voice: %d bytes of audio, %d characters, %d rounds, %d tool calls",
+            len(audio), len(transcript), result["rounds"], len(result["tool_calls"]),
+        )
+        return {
+            "ok": True,
+            "title": "\u2713 Answer",
+            "message": result["answer"],
+            "app_url": None,
+            "transcript": transcript,
+            "tool_calls": result["tool_calls"],
+            "rounds": result["rounds"],
+        }
 
     try:
         task = finish_task(parse_task(transcript, local_tz), local_tz)

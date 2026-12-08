@@ -119,11 +119,14 @@ def build_memory_context(remembered: list[dict], total: int, local_tz) -> str:
     if not remembered:
         return "They have not asked you to remember anything yet."
     lines = "\n".join(
-        f"- [{item['id']}] {item['time'].astimezone(local_tz):%Y-%m-%d}: {item['text']}" for item in remembered
+        f"- [{item['id']}] {item['time'].astimezone(local_tz):%Y-%m-%d}: {item['text']}"
+        + (" (pinned)" if item.get("pinned") else "")
+        for item in remembered
     )
     if len(remembered) < total:
         return (
-            f"They have asked you to remember {total} things. These are the {len(remembered)} closest to this "
+            f"They have asked you to remember {total} things. These are the {len(remembered)} "
+            f"{'pinned ones and the ones ' if any(item.get('pinned') for item in remembered) else ''}closest to this "
             f"request, oldest first, as [id] day saved: fact.\n{lines}"
         )
     return f"What they have asked you to remember, oldest first, as [id] day saved: fact.\n{lines}"

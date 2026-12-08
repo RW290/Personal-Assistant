@@ -489,6 +489,16 @@ button:disabled {
   margin-top: 16px;
 }
 
+button.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.card.memory.pinned {
+  border-color: var(--accent);
+}
+
 /* Segmented tabs */
 .tabs {
   display: grid;

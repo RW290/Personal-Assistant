@@ -246,3 +246,17 @@ class TheRepliesOnPostgres(OnPostgres):
         queue.add("\u2713 Done", "old", NOON)
 
         self.assertEqual(queue.list(NOON + dt.timedelta(days=7)), [])
+
+
+class PinnedOnPostgres(OnPostgres):
+    def test_a_pin_survives_a_restart(self):
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS memories")
+        store = PostgresMemory(URL)
+        item = store.add("A made-up fact", NOON)
+
+        self.assertIs(store.set_pinned(item["id"], True), True)
+
+        (again,) = PostgresMemory(URL).list()
+        self.assertIs(again["pinned"], True)
+        self.assertIs(store.set_pinned("no-such", True), False)

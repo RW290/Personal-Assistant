@@ -38,6 +38,9 @@ export const api = {
     form.append("file", recording, name);
     return request("/transcribe", { method: "POST", body: form });
   },
+  memories: () => request("/api/memories"),
+  pinMemory: (id, pinned) => post(`/api/memories/${id}/pin`, { pinned }),
+  forgetMemory: (id) => post(`/api/memories/${id}/forget`),
   conversation: () => request("/api/conversation"),
   newConversation: () => post("/api/conversation/clear"),
 };

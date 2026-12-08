@@ -4,7 +4,7 @@ This is the existing Python 3.12 / FastAPI backend for an iPhone Shortcut, plus 
 
 ## Required configuration
 
-- `ANTHROPIC_API_KEY`: Anthropic API access for task extraction.
+- `ANTHROPIC_API_KEY` (preferred) or `ANTHROPIC_KEY`: Anthropic API access for task extraction.
 - `ELEVENLABS_API_KEY`: ElevenLabs speech-to-text access.
 - `ASSISTANT_TOKEN`: a strong shared secret, also entered in the Shortcut's `X-Assistant-Token` header.
 

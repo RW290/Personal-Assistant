@@ -6,16 +6,18 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
-def _required(name: str) -> str:
-    value = os.environ.get(name, "")
-    if not value:
-        # Refuse to start rather than run half-configured (and, without a token, wide open).
-        raise RuntimeError(f"{name} is not set (.env locally, Replit Secrets when deployed)")
-    return value
+def _required(name: str, *aliases: str) -> str:
+    for candidate in (name, *aliases):
+        value = os.environ.get(candidate, "")
+        if value:
+            return value
+    # Refuse to start rather than run half-configured (and, without a token, wide open).
+    accepted_names = " or ".join((name, *aliases))
+    raise RuntimeError(f"{accepted_names} is not set (.env locally, Replit Secrets when deployed)")
 
 
 ASSISTANT_TOKEN = _required("ASSISTANT_TOKEN")
-ANTHROPIC_API_KEY = _required("ANTHROPIC_API_KEY")
+ANTHROPIC_API_KEY = _required("ANTHROPIC_API_KEY", "ANTHROPIC_KEY")
 ELEVENLABS_API_KEY = _required("ELEVENLABS_API_KEY")
 
 AGENT_MODEL = "claude-haiku-5-5"

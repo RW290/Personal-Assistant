@@ -191,6 +191,7 @@ TASKS_LIST = {
     "is_write": False,
     "label": "Look at your to-do lists",
     "service": SERVICE,
+    "doing": "Looking at your to-do lists",
     "describe": lambda arguments: "Looked at your to-do lists",
 }
 
@@ -210,4 +211,5 @@ TASKS_UPDATE = {
     "is_write": True,
     "label": "Add, change or complete a to-do",
     "service": SERVICE,
+    "doing": "Drafting the to-do change for your approval",
 }

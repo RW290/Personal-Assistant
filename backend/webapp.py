@@ -16,6 +16,7 @@ from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import conversation
 from backend.core.memory import MAX_PINNED, memory
 from backend.core import push, safety
+from backend.core import imports as importing
 from backend.core import reflections as reflecting
 from backend.core.people import people
 from backend.core.replies import replies
@@ -314,6 +315,31 @@ def forget_reflection(reflection_id: str) -> dict:
         raise HTTPException(404, "No such reflection.")
     return {"forgotten": reflection_id}
 
+
+
+class Import(BaseModel):
+    source: str
+    notes: list[dict] = []
+    export: object = None
+    timezone: str = DEFAULT_TIMEZONE
+
+
+@router.post("/imports")
+def run_import(body: Import) -> dict:
+    local_tz = get_timezone(body.timezone)
+    if local_tz is None:
+        raise HTTPException(400, f"Unknown time zone {body.timezone!r}.")
+    now = dt.datetime.now(local_tz)
+    try:
+        if body.source == "notes":
+            queued, skipped = importing.import_notes(body.notes, TOOLS_BY_NAME, approvals, local_tz, now)
+        elif body.source == "instagram":
+            queued, skipped = importing.import_instagram(body.export, TOOLS_BY_NAME, approvals, local_tz, now)
+        else:
+            raise HTTPException(400, "source is notes or instagram.")
+    except importing.ImportFailed as error:
+        raise HTTPException(400, str(error)) from error
+    return {"proposed": len(queued), "skipped": skipped}
 
 class ValueEntry(BaseModel):
     layer: str = "principle"

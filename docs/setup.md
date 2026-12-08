@@ -111,6 +111,11 @@ Set `VOICE_MODE=agent` so spoken requests go through the agent loop. Add the web
 2. Run `python scripts/google_signin.py --with-drive`, sign in with the work account and tick every box. Put the new refresh token in `.env` and Replit Secrets as `GOOGLE_REFRESH_TOKEN` (the published app too); it replaces the old one and keeps Calendar, Gmail and Tasks.
 3. Set `GOOGLE_DRIVE=on` in both places and restart. Ask "what do my notes say about the Q3 plan?". Activity shows each search's words.
 
+## 11. Imports (optional)
+
+- **Apple Notes**, on your Mac: `python scripts/import_notes.py "Folder name" --server https://<your-app>`. macOS asks once to let Terminal control Notes. It reads only the folders you name, 50 notes at a time, and each thing found waits in Approvals.
+- **Instagram saved posts**: in Instagram, request "Download your information" in **JSON** format, unzip it, then run `python scripts/import_instagram.py path/to/your_instagram_activity/saved/saved_posts.json --server https://<your-app>`. Each saved post waits in Approvals as a saved page.
+
 ## What assumes it's me
 
 Nothing in the code holds my real details, but a few defaults are mine. Change them for yourself:

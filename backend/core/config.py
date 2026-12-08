@@ -26,11 +26,21 @@ def _https_address(name: str, default: str) -> str:
 ASSISTANT_TOKEN = _required("ASSISTANT_TOKEN")
 ANTHROPIC_API_KEY = _required("ANTHROPIC_KEY", "ANTHROPIC_API_KEY")
 ELEVENLABS_API_KEY = _required("ELEVENLABS_API_KEY")
+ELEVENLABS_VOICE_ID = os.environ.get("ELEVENLABS_VOICE_ID", "").strip()
+ELEVENLABS_TTS_MODEL = os.environ.get("ELEVENLABS_TTS_MODEL", "").strip() or "eleven_v4_turbo"
 
 AGENT_MODEL = "claude-haiku-5-5"
+REFLECTION_MODEL = "claude-opus-5-5"
 VOICE_MODE = os.environ.get("VOICE_MODE", "").strip().lower() or "task"
 if VOICE_MODE not in ("task", "agent"):
     raise RuntimeError("VOICE_MODE must be task or agent")
+WEB_SEARCH = os.environ.get("WEB_SEARCH", "").strip().lower() or "off"
+if WEB_SEARCH not in ("on", "off"):
+    raise RuntimeError("WEB_SEARCH must be on or off")
+try:
+    COST_CAP_DOLLARS = float(os.environ.get("COST_CAP_DOLLARS", "").strip() or "10")
+except ValueError:
+    raise RuntimeError("COST_CAP_DOLLARS must be a number of dollars, or 0 for no cap")
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
 OPENAI_BASE_URL = _https_address("OPENAI_BASE_URL", "https://api.openai.com/v1")
@@ -40,4 +50,8 @@ GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
 GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "").strip()
 GOOGLE_SHOPPING_REFRESH_TOKEN = os.environ.get("GOOGLE_SHOPPING_REFRESH_TOKEN", "").strip()
+
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "").strip() or "https://github.com/RW290/Personal-Assistant"
 

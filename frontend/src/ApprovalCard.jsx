@@ -10,6 +10,14 @@ const STATUS_WORDS = {
   failed: "Didn't work",
 };
 
+const KIND_WORDS = {
+  add: "Add",
+  change: "Change",
+  delete: "Delete",
+  remember: "Remember",
+  forget: "Forget",
+};
+
 export default function ApprovalCard({ item, onDecide }) {
   const [busyAction, setBusyAction] = useState(null); // "approve" | "reject" | null
 
@@ -20,9 +28,12 @@ export default function ApprovalCard({ item, onDecide }) {
   }
 
   return (
-    <article className="card">
+    <article className={`card approval ${item.kind}`}>
       <div className="meta">
-        <span>{when(item.created_at)}</span>
+        <span className="meta-left">
+          <span className="kind-pill">{KIND_WORDS[item.kind]}</span>
+          <span>{when(item.created_at)}</span>
+        </span>
         <span className={`badge ${item.status}`}>{STATUS_WORDS[item.status]}</span>
       </div>
 

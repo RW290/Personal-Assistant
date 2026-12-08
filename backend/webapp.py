@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend.core.action_log import action_log
-from backend.core.agent import run_approved
+from backend.core.agent import TOOLS_BY_NAME, run_approved
 from backend.core.approvals import AlreadyDecided, Approval, NotFound, Status, approvals
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import conversation
@@ -66,9 +66,18 @@ def me():
     return {"signed_in": True}
 
 
+class ShownApproval(Approval):
+    kind: str  # add, change, delete, remember or forget: worked out by code, and it picks the card's color
+
+
+def shown(item: Approval) -> ShownApproval:
+    tool = TOOLS_BY_NAME.get(item.tool)
+    return ShownApproval(**item.model_dump(), kind=tool["kind"](item.arguments) if tool else "change")
+
+
 @router.get("/approvals")
-def list_approvals(status: Status | None = None) -> list[Approval]:
-    return approvals.list(status)
+def list_approvals(status: Status | None = None) -> list[ShownApproval]:
+    return [shown(item) for item in approvals.list(status)]
 
 
 @router.get("/actions")
@@ -92,13 +101,13 @@ def clear_conversation() -> list:
 
 
 @router.post("/approvals/{approval_id}/approve")
-def approve(approval_id: str) -> Approval:
-    return _decide(approval_id, approve=True)
+def approve(approval_id: str) -> ShownApproval:
+    return shown(_decide(approval_id, approve=True))
 
 
 @router.post("/approvals/{approval_id}/reject")
-def reject(approval_id: str) -> Approval:
-    return _decide(approval_id, approve=False)
+def reject(approval_id: str) -> ShownApproval:
+    return shown(_decide(approval_id, approve=False))
 
 
 def _decide(approval_id: str, approve: bool) -> Approval:

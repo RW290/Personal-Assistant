@@ -176,6 +176,7 @@ CALENDAR_CHANGE_EVENT = {
     "prepare": prepare,
     "summarize": summarize,
     "run": change_event,
+    "kind": lambda write: write["action"],
     "is_write": True,
     "label": "Change or delete a calendar event",
     "service": calendar_tool.SERVICE,

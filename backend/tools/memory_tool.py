@@ -113,6 +113,7 @@ MEMORY_UPDATE = {
     "prepare": prepare,
     "summarize": summarize,
     "run": update_memory,
+    "kind": lambda write: write["action"],
     "is_write": True,
     "label": "Remember or forget something",
     "service": SERVICE,

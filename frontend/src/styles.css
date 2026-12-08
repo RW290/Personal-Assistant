@@ -18,6 +18,8 @@
   --ok-soft: rgba(21, 128, 61, 0.1);
   --pending: #b45309;
   --pending-soft: rgba(180, 83, 9, 0.1);
+  --memory: #7c3aed;
+  --memory-soft: rgba(124, 58, 237, 0.1);
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
   --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.03);
   --nav-bg: rgba(255, 255, 255, 0.86);
@@ -47,6 +49,8 @@
     --ok-soft: rgba(74, 222, 128, 0.15);
     --pending: #fbbf24;
     --pending-soft: rgba(251, 191, 36, 0.16);
+    --memory: #a78bfa;
+    --memory-soft: rgba(167, 139, 250, 0.18);
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
     --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.35);
     --nav-bg: rgba(19, 28, 49, 0.84);
@@ -313,6 +317,51 @@ h2 {
   border-radius: var(--radius-md);
   padding: 13px 14px;
   margin: 12px 0;
+}
+
+/* An approval card takes its color from what it would do. */
+.approval {
+  --kind: var(--accent);
+  --kind-soft: var(--accent-soft);
+  border-left: 4px solid var(--kind);
+}
+
+.approval.add {
+  --kind: var(--ok);
+  --kind-soft: var(--ok-soft);
+}
+
+.approval.delete,
+.approval.forget {
+  --kind: var(--danger);
+  --kind-soft: var(--danger-soft);
+}
+
+.approval.remember {
+  --kind: var(--memory);
+  --kind-soft: var(--memory-soft);
+}
+
+.approval .proposal-box {
+  background: var(--kind-soft);
+  border-color: transparent;
+}
+
+.meta-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kind-pill {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--kind);
+  background: var(--kind-soft);
 }
 
 .proposal-box .section-label {

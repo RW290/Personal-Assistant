@@ -18,9 +18,10 @@
 - **To-do lists**: keeps my Google to-do lists current, with every change waiting for my approval.
 - **People memory**: remembers people, what I've told it about them and how they connect to me.
 - **Commitments and reminders**: notices things I said I'd do and reminds me.
+- **Web search**: looks up current facts on the web, like opening hours or news, when I turn it on.
 - **Morning briefing**: a short summary when I ask for it: the weather where I am, today's calendar and, later, open commitments.
 
-I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, drafting an email or a text for me to send, keeping my to-do lists, remembering what I tell it and who the people in my life are, finding what I said I'd do in email I sent, a briefing with the weather, today's calendar and those promises, and typed reflections kept encrypted with what's in them proposed for my tap are built; the rest is on the way.
+I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, drafting an email or a text for me to send, keeping my to-do lists, remembering what I tell it and who the people in my life are, finding what I said I'd do in email I sent, a briefing with the weather, today's calendar and those promises, typed reflections kept encrypted with what's in them proposed for my tap, and web search are built; the rest is on the way.
 
 ## How I use it
 

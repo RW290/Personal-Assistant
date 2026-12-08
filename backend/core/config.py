@@ -34,6 +34,9 @@ REFLECTION_MODEL = "claude-opus-5-5"
 VOICE_MODE = os.environ.get("VOICE_MODE", "").strip().lower() or "task"
 if VOICE_MODE not in ("task", "agent"):
     raise RuntimeError("VOICE_MODE must be task or agent")
+WEB_SEARCH = os.environ.get("WEB_SEARCH", "").strip().lower() or "off"
+if WEB_SEARCH not in ("on", "off"):
+    raise RuntimeError("WEB_SEARCH must be on or off")
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
 OPENAI_BASE_URL = _https_address("OPENAI_BASE_URL", "https://api.openai.com/v1")

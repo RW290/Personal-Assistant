@@ -7,7 +7,7 @@ Personal Assistant 101 is a personal project. I build it for myself and I'm its 
 ## What Google data it uses, and why
 
 - **Google Calendar:** reads my events to answer questions like "what's on Friday?", and adds, changes or deletes an event only when I approve that one change with a tap. It never changes my calendar on its own.
-- **Google Tasks:** adds tasks I approve with a tap.
+- **Google Tasks:** reads my to-do lists to answer questions about them, and adds, changes or marks a to-do done only when I approve that one change with a tap. It never deletes a to-do.
 - **Gmail:** reads my email, read-only, to answer questions about it and to learn how I write. It can't send, draft or delete email.
 - **Google Drive (later):** reads my documents, read-only.
 

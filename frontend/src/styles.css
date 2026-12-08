@@ -1049,9 +1049,12 @@ button.small {
   pointer-events: none;
 }
 
-.graph-close {
+.graph-close,
+.graph-close:hover:not(:disabled),
+.graph-close:focus {
   pointer-events: auto;
   color: #e6e9f5;
+  background: transparent;
 }
 
 .graph-picked {
@@ -1104,4 +1107,22 @@ button.small {
 .briefing-btn {
   width: 100%;
   margin-bottom: 12px;
+}
+
+.graph-actions {
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.graph-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 64px);
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(170, 228, 242, 0.5);
+  pointer-events: none;
 }

@@ -162,11 +162,14 @@ export default function Graph({ people, memories, onClose }) {
         graph.d3Force("link").distance((link) => (link.between ? 45 : link.source.kind === "me" ? 70 : 30));
         graph.d3Force("charge").strength(-90);
         graph.controls().autoRotate = true;
+        graph.controls().addEventListener("start", () => {
+          graph.controls().autoRotate = false;
+        });
         graph.controls().autoRotateSpeed = 0.35;
         graph.scene().add(hologram(THREE));
         drawn.current = graph;
       } catch (e) {
-        if (!gone) setProblem("The graph couldn't start on this device.");
+        if (!gone) setProblem("The 3D graph couldn't load on this device. Everything is still listed on the Memory screen.");
       }
     })();
     return () => {
@@ -179,6 +182,11 @@ export default function Graph({ people, memories, onClose }) {
   useEffect(() => {
     drawn.current?.graphData(only(graphFrom(people, memories), kinds));
   }, [kinds, people, memories]);
+
+  function recenter() {
+    setPicked(null);
+    drawn.current?.cameraPosition({ x: 0, y: 0, z: 220 }, { x: 0, y: 0, z: 0 }, 900);
+  }
 
   function flip(kind) {
     setKinds((shown) => {
@@ -194,11 +202,19 @@ export default function Graph({ people, memories, onClose }) {
       <div className="graph-canvas" ref={holder} />
       <div className="graph-top">
         <span>Everything it knows, all at once</span>
-        <button className="ghost-btn graph-close" onClick={onClose}>
-          Close
-        </button>
+        <span className="graph-actions">
+          <button className="ghost-btn graph-close" onClick={recenter}>
+            Recenter
+          </button>
+          <button className="ghost-btn graph-close" onClick={onClose}>
+            Close
+          </button>
+        </span>
       </div>
       {problem && <p className="error-banner graph-problem">{problem}</p>}
+      {!problem && !picked && (
+        <p className="graph-hint">Drag to turn · pinch to zoom · two fingers to move · tap a star</p>
+      )}
       {picked && (
         <div className="graph-picked" onClick={() => setPicked(null)}>
           <strong>{picked.kind === "me" ? "You" : picked.kind === "person" ? picked.name : picked.kind === "memory" ? "Memory" : "Private note"}</strong>

@@ -33,8 +33,9 @@ text. To correct a memory, call the tool twice: once to forget the old one and o
 remember the new one.
 
 Never save a password, a PIN, a card's security code or any login detail. Tell the user you \
-don't store those. Everything remembered is sent to you with every request, so there is no \
-tool for reading it. It holds at most {MAX_MEMORIES} memories. Once you call it the request \
+don't store those. What is remembered is sent to you with every request, so there is no tool \
+for reading it: all of it while there is little, and otherwise the things closest to the \
+request. It holds at most {MAX_MEMORIES} memories. Once you call it the request \
 is over, and the user is told what is waiting for their approval."""
 
 

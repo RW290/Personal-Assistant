@@ -204,6 +204,27 @@ class TheMemoryOnPostgres(test_memory.TheStore):
             connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories")
         return PostgresMemory(URL)
 
+    def test_an_embedding_is_kept_next_to_its_memory_and_goes_when_the_memory_does(self):
+        saved = self.memory.add("I don't eat shellfish")
+        self.assertIsNone(self.memory.get(saved["id"])["embedding"])
+
+        self.memory.set_embedding(saved["id"], [0.25, -0.5, 1.0])
+
+        self.assertEqual(self.memory.get(saved["id"])["embedding"], [0.25, -0.5, 1.0])
+        self.memory.delete(saved["id"])
+        with db.connect(URL) as connection:
+            self.assertEqual(connection.execute("SELECT count(*) AS rows FROM memories").fetchone()["rows"], 0)
+
+    def test_a_memories_table_made_before_embeddings_gets_the_new_column(self):
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE memories")
+            connection.execute("CREATE TABLE memories (id text PRIMARY KEY, time timestamptz NOT NULL, text text NOT NULL)")
+            connection.execute("INSERT INTO memories VALUES ('0a1b2c3d', now(), 'I run on Tuesday mornings')")
+
+        (kept,) = PostgresMemory(URL).list()
+
+        self.assertEqual((kept["text"], kept["embedding"]), ("I run on Tuesday mornings", None))
+
 
 if __name__ == "__main__":
     unittest.main()

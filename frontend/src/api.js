@@ -72,6 +72,10 @@ export const api = {
   reflections: () => request("/api/reflections"),
   reflect: (text) => post("/api/reflections", { text, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   forgetReflection: (id) => post(`/api/reflections/${id}/forget`),
+  values: () => request("/api/values"),
+  addValue: (body) => post("/api/values", body),
+  changeValue: (id, body) => post(`/api/values/${id}/change`, body),
+  forgetValue: (id) => post(`/api/values/${id}/forget`),
   conversation: () => request("/api/conversation"),
   newConversation: () => post("/api/conversation/clear"),
 };

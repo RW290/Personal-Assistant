@@ -19,6 +19,7 @@ from backend.core import push, safety
 from backend.core import reflections as reflecting
 from backend.core.people import people
 from backend.core.replies import replies
+from backend.core.values import LAYERS, MAX_TEXT as MAX_VALUE_TEXT, MAX_VALUES, values
 from backend.services.task_parser import DEFAULT_TIMEZONE, get_timezone
 from backend.core.vault import MINUTES_ALLOWED, VaultError, new_salt, unb64, vault
 
@@ -312,6 +313,59 @@ def forget_reflection(reflection_id: str) -> dict:
     if not reflecting.reflections.delete(reflection_id):
         raise HTTPException(404, "No such reflection.")
     return {"forgotten": reflection_id}
+
+
+class ValueEntry(BaseModel):
+    layer: str = "principle"
+    text: str
+    example: str = ""
+
+
+def sealed_value(body: ValueEntry) -> tuple[str, str]:
+    text, example = " ".join(body.text.split()), " ".join(body.example.split())
+    if not text:
+        raise HTTPException(400, "Write the value first.")
+    if len(text) > MAX_VALUE_TEXT or len(example) > MAX_VALUE_TEXT:
+        raise HTTPException(413, f"Keep it to {MAX_VALUE_TEXT} characters.")
+    if not vault.can_seal():
+        raise HTTPException(409, "Set up the Face ID lock first: values are kept only encrypted.")
+    return vault.seal(text), vault.seal(example) if example else ""
+
+
+@router.get("/values")
+def list_values() -> list[dict]:
+    return [
+        {"id": item["id"], "layer": item["layer"], "text": vault.read(item["text"]),
+         "example": vault.read(item["example"]) if item["example"] else "", "time": item["time"].isoformat(),
+         "retired": item["retired"].isoformat() if item["retired"] else None, "replaces": item["replaces"]}
+        for item in values.list()
+    ]
+
+
+@router.post("/values")
+def add_value(body: ValueEntry) -> dict:
+    if body.layer not in LAYERS:
+        raise HTTPException(400, f"layer is one of {', '.join(LAYERS)}.")
+    if len(values.current()) >= MAX_VALUES:
+        raise HTTPException(409, f"You have {MAX_VALUES} entries, the most it keeps. Forget one first.")
+    text, example = sealed_value(body)
+    return {"id": values.add(body.layer, text, example)["id"]}
+
+
+@router.post("/values/{value_id}/change")
+def change_value(value_id: str, body: ValueEntry) -> dict:
+    text, example = sealed_value(body)
+    changed = values.change(value_id, text, example)
+    if changed is None:
+        raise HTTPException(404, "No current value has that id.")
+    return {"id": changed["id"]}
+
+
+@router.post("/values/{value_id}/forget")
+def forget_value(value_id: str) -> dict:
+    if not values.forget(value_id):
+        raise HTTPException(404, "No such value.")
+    return {"forgotten": value_id}
 
 
 class PushKeys(BaseModel):

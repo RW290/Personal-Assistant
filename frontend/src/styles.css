@@ -431,6 +431,7 @@ h2 {
 
 /* Inputs & buttons */
 input,
+select,
 textarea {
   font: inherit;
   width: 100%;
@@ -443,6 +444,7 @@ textarea {
 }
 
 input:focus,
+select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--accent);
@@ -1257,4 +1259,15 @@ button.small {
 .in-chat-approvals .card {
   margin: 0;
   box-shadow: var(--shadow-md);
+}
+
+.row-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ask select,
+.ask input {
+  margin-bottom: 10px;
 }

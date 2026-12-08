@@ -114,6 +114,15 @@ CREATE TABLE IF NOT EXISTS items (
     time timestamptz NOT NULL
 );
 ALTER TABLE items ADD COLUMN IF NOT EXISTS url text NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS value_entries (
+    id text PRIMARY KEY,
+    layer text NOT NULL,
+    text text NOT NULL,
+    example text NOT NULL,
+    time timestamptz NOT NULL,
+    retired timestamptz,
+    replaces text
+);
 CREATE TABLE IF NOT EXISTS ledger (
     id text PRIMARY KEY,
     person_id text NOT NULL,

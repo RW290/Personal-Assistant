@@ -22,14 +22,14 @@ MAX_STEPS = 4
 WORKERS = {
     "calendar": ["calendar_list_events", "calendar_add_event", "calendar_change_event", "weather_forecast"],
     "email": ["gmail_search", "gmail_draft", "messages_draft", "commitments_find"],
-    "memory": ["memory_update", "people_update", "records_list", "records_update"],
+    "memory": ["memory_update", "people_update", "records_list", "records_update", "values_consult", "values_suggest"],
     "todos": ["tasks_list", "tasks_update"],
 }
 
 PLANNER = f"""You split a request to a personal assistant into the parts that need different tools. The workers \
 are: calendar (reading the calendar, adding, moving or deleting events, the weather), email (searching email, \
 drafting an email or a text, finding what they said they'd do), memory (remembering or forgetting facts, people, \
-lists, saved pages and money owed), todos (the to-do lists), and general (anything else, or a part that needs \
+lists, saved pages, money owed, and their values for help with a decision), todos (the to-do lists), and general (anything else, or a part that needs \
 several of these at once). Most requests are one part: return one step with worker general and the request as it \
 is. Split only when the request clearly asks for two or more separate things, like "check if Theo emailed and add \
 lunch with him Friday". Give at most {MAX_STEPS} steps, in the order they must happen, each task in a short \

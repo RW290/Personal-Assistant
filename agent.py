@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 import calendar_tool
 from config import AGENT_MODEL, ANTHROPIC_API_KEY
+from errors import ToolError
 
 MAX_ROUNDS = 5
 MAX_TOKENS = 1024
@@ -151,6 +152,8 @@ def run_agent(request: str, local_tz: ZoneInfo, client=None, now: dt.datetime | 
 
             try:
                 result = tool["run"](arguments, local_tz, now)
+            except ToolError as error:
+                raise AgentError("tool_error", str(error)) from error
             except Exception as error:
                 log.error("agent: tool %s failed: %s", call.name, type(error).__name__)  # the type only
                 raise AgentError("tool_error", f"{call.name} failed.") from error

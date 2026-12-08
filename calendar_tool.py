@@ -7,13 +7,14 @@ import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 import fake_calendar
+import google_calendar
 from config import CALENDAR_SOURCE
 
 NAME = "calendar_list_events"
 MAX_DAYS = 31
 MAX_EVENTS = 50
 
-SOURCES = {"fake": fake_calendar.list_events}
+SOURCES = {"fake": fake_calendar.list_events, "google": google_calendar.list_events}
 
 if CALENDAR_SOURCE not in SOURCES:
     raise RuntimeError(f"CALENDAR_SOURCE must be one of: {', '.join(SOURCES)}")

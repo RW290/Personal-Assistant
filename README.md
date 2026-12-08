@@ -9,14 +9,15 @@ This README says what it is, what works today, the rules it lives by, how it wor
 ## Status (updated Dec 6)
 
 - **Works today** (on `main`, deployed on Replit): the Action button records what I say, ElevenLabs Scribe turns it into words, and Claude Haiku turns the words into a task as JSON with the exact date, time and time zone. 32 of 33 spoken test requests came out right over three runs. The web app's sign-in works, and the homepage and privacy policy are live on GitHub Pages.
-- **Built and in review** (PRs #14 to #20, not merged or deployed yet):
+- **Built and in review** (PRs #14 to #21, not merged or deployed yet):
   - my own agent loop with a calendar read tool, on a made-up calendar or my real Google calendar
   - a failed tool call goes back to Claude as an error it can act on
   - the action log of every tool call
   - the approval queue and the first write tool, `calendar_add_event`, which waits for my tap in the web app
   - the web app's Approvals, Ask and Activity screens, in plain words
   - run against the real Claude on the made-up calendar (Dec 6); not yet against my real Google calendar
-- **Next:** merge those in order, run it against my real calendar, then the rest of Milestone 1: changing and deleting a calendar event, Google Tasks, `remember` and `forget`, the replies queue, and Postgres under the approval queue and the action log.
+  - the approval queue and the action log kept in Postgres, so a restart no longer loses what is waiting; run against a Postgres on the build machine, not yet against Replit's
+- **Next:** merge those in order, create the database on Replit (see Setup), run it against my real calendar, then the rest of Milestone 1: changing and deleting a calendar event, Google Tasks, `remember` and `forget`, and the replies queue.
 
 ## What it does
 
@@ -93,7 +94,7 @@ Sharing personal things is the point of this assistant, so every place my data p
 - **The GitHub repo is public, so it holds code only.** No real data, transcripts, recordings or personal details in code, tests or docs; tests and demos use made-up people. `.gitignore` blocks data and audio files. Replit Agent commits on its own, so it must never see data files in the workspace.
 - **The Replit App is private.** My data lives only in the database, never in files on Replit (Autoscale deployments don't keep files anyway).
 - **Server logs hold no content.** Replit's console logs get only sizes, kinds and timings, never transcripts, task text or memory, because I can't properly view or delete them there.
-- **The action log is where I see what it did.** It records each request (what I asked, the transcript) and each tool call with its reason, in the database, shown in the web app, and deletes entries after 7 days. Until Postgres is set up it's kept in the server's memory instead (tool calls only), so it's also gone whenever the server restarts. Reflection and Talk it through content isn't copied into it, since it would sit there unencrypted; the log only notes that an entry was made.
+- **The action log is where I see what it did.** It records each request (what I asked, the transcript) and each tool call with its reason, in the database, shown in the web app, and deletes entries after 7 days. So far it holds tool calls only. It is kept in Postgres once `DATABASE_URL` is set; without a database it's kept in the server's memory instead, so it's also gone whenever the server restarts. Reflection and Talk it through content isn't copied into it, since it would sit there unencrypted; the log only notes that an entry was made.
 - **No telemetry**: no analytics or tracing services. Nothing about how I use it leaves the server except the API calls a request needs.
 - **The server's URL is public, but every request needs the token.** If the token ever leaks, change it in Replit Secrets and the Shortcut.
 - **Finance email stays away from the model.** My personal account gets bank and card emails. The email tool skips a list of senders and labels I choose (banks, for example) in code, before anything reaches the model. The list is decided at Milestone 4.
@@ -146,9 +147,9 @@ It runs on the Messages API, in my own loop: every step is spelled out in the co
 - It runs on Claude Haiku 5.5, named once as `AGENT_MODEL` in `config.py`.
 - `POST /ask` takes a typed request and the phone's time zone, runs the loop, and returns the answer with the tool calls it made.
 - One write tool, `calendar_add_event` (Milestone 1). It never adds anything itself. Code checks the call, works out the exact start and end (a zone I named wins; otherwise the phone's), writes the summary, and puts the write in the approval queue. The request ends there: the answer is written by code ("Waiting for your tap in the app: ..."), and Claude isn't asked again. It can't add all-day or repeating events, guests, a location or notes yet.
-- The approval queue (`approvals.py`) holds each write until I decide. Approve runs it once, exactly as it was queued, and records `done` or `failed` with what happened; a second tap is refused. Reject runs nothing. For now it lives in the server's memory, behind a small class, so Postgres can replace it later; decided items are dropped after 7 days. Until Postgres, a restart loses whatever is waiting, and on Replit Autoscale that can happen whenever the app goes idle.
+- The approval queue (`approvals.py`) holds each write until I decide. Approve runs it once, exactly as it was queued, and records `done` or `failed` with what happened; a second tap is refused. Reject runs nothing. It is kept in Postgres when `DATABASE_URL` is set, so what is waiting survives a restart (on Replit Autoscale a restart can happen whenever the app goes idle). Marking an item decided is one database statement, so a second tap is refused even when two copies of the server are running. Without `DATABASE_URL` it lives in the server's memory, which is what tests and demos use, and a restart loses whatever is waiting. Either way, decided items are dropped after 7 days.
 - A failed tool call doesn't end the request (step 4). Bad arguments, a tool that doesn't exist and a tool error each go back to Claude as a `tool_result` with `is_error` set to true and a message that says what went wrong and what to try next. Claude fixes the call or tells me what happened, inside the same 5 rounds; I never see a stack trace. When Google says the sign-in has expired or was revoked, the message tells Claude that calling again won't help and that I have to run the sign-in script again.
-- The action log (`action_log.py`) records every tool call: the time, the tool, the arguments, the reason Claude gave, whether it worked, how long it took, and the request it belonged to. Each entry also carries what the web app shows instead of the tool name and arguments: a sentence for what the call did, the service it used, and what went wrong in plain words. For now it lives in the server's memory, behind a small class with `add` and `list`, so Postgres can replace it later without touching the loop. It drops entries older than 7 days, and `GET /api/actions` returns it to a signed-in session; the Activity screen shows it. A write shows up twice: once when it was proposed ("waiting for my approval") and once when it ran after my tap. A request that calls no tool isn't recorded yet. Server logs still hold no content: they get a short code like `bad_arguments`, never the arguments.
+- The action log (`action_log.py`) records every tool call: the time, the tool, the arguments, the reason Claude gave, whether it worked, how long it took, and the request it belonged to. Each entry also carries what the web app shows instead of the tool name and arguments: a sentence for what the call did, the service it used, and what went wrong in plain words. Like the approval queue, it is kept in Postgres when `DATABASE_URL` is set and in the server's memory otherwise. Both versions are a small class with `add` and `list`, so the loop is the same either way. It drops entries older than 7 days, and `GET /api/actions` returns it to a signed-in session; the Activity screen shows it. A write shows up twice: once when it was proposed ("waiting for my approval") and once when it ran after my tap. A request that calls no tool isn't recorded yet. Server logs still hold no content: they get a short code like `bad_arguments`, never the arguments.
 - `VOICE_MODE` chooses what `POST /voice` does with the words Scribe heard: `task` (the default, and what Milestone 0 does: a task as JSON) or `agent` (the words go through the loop, and the answer comes back in the same `title` and `message` the Shortcut already shows). In `agent` mode the Action button can answer calendar questions and propose a new event; the notification says what's waiting for my tap.
 
 When a request is ambiguous (two people with the same name, a missing date), it asks one short question instead of guessing, and the question comes back in the notification. Whether a second Action button press continues the same conversation is an open question.
@@ -211,9 +212,10 @@ Sources: [Define tools](https://platform.claude.com/docs/en/agents-and-tools/too
 | Agent framework | None until Milestone 3: the Messages API with my own loop (see The agent loop). At Milestone 3 the same agent is rebuilt in LangGraph (approval as an interrupt, state in a Postgres checkpointer) and compared with mine; from then on the LangGraph version handles my requests |
 | Backend | Python + FastAPI. Django was considered and passed on: this is a small JSON API that mostly waits on other services, and FastAPI's Pydantic models double as the shapes Claude must answer in |
 | Hosting | Replit: Autoscale deployment (server), Scheduled deployment (morning briefing), Secrets (keys). Python 3.12 on Replit, 3.11 on the Mac: code must run on both. `.replit` uses the `python-3.12` module, never `python-base-*` (that one has no pip, so the deploy's automatic install fails); the deployment's run command and port live in `.replit` too |
+| Data | Postgres, Replit's own database, reached with `psycopg`. It holds the approval queue and the action log so far, in two tables the server creates when it starts. Every call opens its own connection and closes it: slower than keeping connections open, but Replit's database can go to sleep, and a connection kept open would be dead when the next request came |
 | Google sign-in | One Google Cloud project, "Personal Assistant 101", with a Desktop app client; each account signs in once, with `scripts/google_signin.py` on my Mac: it opens the browser, and prints the refresh token once for me to paste into `.env` and Replit Secrets (it saves nothing). The sign-in asks for one permission only, `calendar.events.owned` ("See, create, change, and delete events on Google calendars you own"): the narrowest one that covers reading, adding, changing and deleting. It replaced the read-only `calendar.events.readonly` on Dec 6, before my first real sign-in. That's from Google's own description of the Calendar API, checked Dec 6; the wider `calendar.events` also reaches calendars other people share with me, which the assistant doesn't need. No Google library is used: the code calls Google's own sign-in and Calendar addresses with `httpx`, so nothing new is installed. Testing mode at first, where sign-ins expire after 7 days. Published once its [homepage](docs/index.md) and [privacy policy](docs/privacy.md) are live on GitHub Pages (`docs/`, which later also holds the project site). No logo, so no Google review |
 
-What is planned but not built yet (text to speech, embeddings, the database, Gmail, Google Tasks, texts, weather) is in the plan, in my project log.
+What is planned but not built yet (text to speech, embeddings, Gmail, Google Tasks, texts, weather) is in the plan, in my project log.
 
 ## Dates and time zones
 
@@ -255,13 +257,22 @@ On Replit, [.replit](.replit) holds the setup: the `python-3.12` module (which h
 
 With `CALENDAR_SOURCE=google` the server refuses to start unless all three Google values are set. With `fake` it needs none of them. Demos always use `fake`, so only made-up people appear on screen.
 
+**The database** (`DATABASE_URL`):
+
+1. In the Replit workspace, open Tools → Database and create it. Replit sets `DATABASE_URL` for the workspace on its own. This is the development database.
+2. Run the server once in the workspace. It creates its two tables, `approvals` and `actions`.
+3. Publish. Replit makes a separate production database for the published app, with its own `DATABASE_URL`, when the development database already has something in it. The server creates the tables there the first time it starts.
+4. `DATABASE_URL` holds the database's password: it never goes in chat, in the repo or in a log.
+
+Without `DATABASE_URL` (on my Mac, in tests and in demos) the approval queue and the action log are kept in memory. The tests never use a database unless I name one: `TEST_DATABASE_URL=postgresql://localhost/assistant_test python -m unittest` also runs the Postgres tests. They delete the two tables first, so they refuse any database whose name doesn't end in `_test`.
+
 `VOICE_MODE` is the other setting that isn't a secret. Unset, or `task`, the Action button turns what I say into a task, as in Milestone 0. Set to `agent`, what I say goes through the agent loop and the notification shows its answer. `GET /api/actions`, with the token or a signed-in session, returns the action log: every tool call from the last 7 days, newest first.
 
 | File | What it does |
 |---|---|
 | [main.py](main.py) | The web server: checks the token or web app session on every request, then `POST /voice` turns a recording into a task (or, with `VOICE_MODE=agent`, into an answer from the agent loop) and `POST /ask` answers a typed request with the agent loop |
 | [agent.py](agent.py) | The agent loop, version 1: sends Claude the request and the tool list, checks and runs the read tools it asks for, puts a write in the approval queue and stops, sends a failed call back as an error Claude can act on, records each call in the action log, and repeats until a final answer, 5 rounds at most. It also runs a write once I've approved it |
-| [action_log.py](action_log.py) | The action log: every tool call with its reason, whether it worked and how long it took. In memory for now, dropping entries older than 7 days |
+| [action_log.py](action_log.py) | The action log: every tool call with its reason, whether it worked and how long it took. In Postgres when `DATABASE_URL` is set, in memory otherwise, dropping entries older than 7 days |
 | [calendar_tool.py](calendar_tool.py) | The `calendar_list_events` tool: what Claude sees (description, argument shape, examples), the code that runs it on the calendar `CALENDAR_SOURCE` names, and the plain words the web app shows for a call |
 | [calendar_write_tool.py](calendar_write_tool.py) | The `calendar_add_event` tool: what Claude sees, the code that checks a call and works out the exact start and end, the summary I approve, and the code that adds the event after my tap |
 | [fake_calendar.py](fake_calendar.py) | A small made-up calendar with made-up people, placed relative to today, for demos and tests. Events I approve are added to it in memory |
@@ -269,15 +280,16 @@ With `CALENDAR_SOURCE=google` the server refuses to start unless all three Googl
 | [google_auth.py](google_auth.py) | Google sign-in: builds the sign-in link, swaps the sign-in code for a refresh token, and turns the refresh token into a short-lived access token (kept in memory for about an hour) |
 | [errors.py](errors.py) | `ToolError`: a tool failure whose message says what went wrong and what to try next |
 | [webapp.py](webapp.py) | The web app's server side: sign-in, the approval routes (approve is the only place a write runs), `GET /api/actions` (the action log), and serving the built app at `/app` |
-| [approvals.py](approvals.py) | The approval queue: the item's shape, and adding, listing, deciding and finishing one. In memory for now |
+| [approvals.py](approvals.py) | The approval queue: the item's shape, and adding, listing, deciding and finishing one. In Postgres when `DATABASE_URL` is set, in memory otherwise |
+| [db.py](db.py) | The database: the two tables, and opening a connection |
 | [web/](web/) | The React web app (Vite): sign-in, Approvals, Ask and Activity |
-| [config.py](config.py) | Reads the keys once (from `.env` locally, Replit Secrets when deployed) and refuses to start if one is missing. Also names the agent's model and reads `CALENDAR_SOURCE`; the three Google values are required only when it is `google` |
+| [config.py](config.py) | Reads the keys once (from `.env` locally, Replit Secrets when deployed) and refuses to start if one is missing. Also names the agent's model and reads `CALENDAR_SOURCE`; the three Google values are required only when it is `google`. `DATABASE_URL` is optional |
 | [speech.py](speech.py) | Sends audio to ElevenLabs Scribe and returns the words |
 | [task_parser.py](task_parser.py) | Asks Claude Haiku to fill in a fixed task shape (kind, title, date, time, time zone, notes), then code works out the exact moment with the right offset |
 | [scripts/try_m0.py](scripts/try_m0.py) | Speaks eleven requests with the Mac's voice, some as if the phone were in California, and checks each answer |
 | [scripts/try_agent.py](scripts/try_agent.py) | Sends five typed questions to a running server's `POST /ask` and prints each answer and the tools that were called, then how many tool calls the action log holds |
 | [scripts/google_signin.py](scripts/google_signin.py) | The one-time Google sign-in, run on my Mac: opens the browser, catches Google's reply on this machine, and prints the refresh token once. It writes no file |
-| [tests/](tests/) | Tests for the loop, the tools, the approval queue and its routes, `POST /ask`, `POST /voice`, the action log, the Google calendar and the sign-in script. They hand the loop a scripted fake model in place of Claude and the Google code a scripted fake Google, so they need no keys and no sign-in |
+| [tests/](tests/) | Tests for the loop, the tools, the approval queue and its routes, `POST /ask`, `POST /voice`, the action log, the Google calendar and the sign-in script. They hand the loop a scripted fake model in place of Claude and the Google code a scripted fake Google, so they need no keys and no sign-in. The Postgres tests are skipped unless `TEST_DATABASE_URL` names a test database |
 | [docs/](docs/) | The homepage and privacy policy that Google's sign-in screen links to, served by GitHub Pages |
 
 ### iPhone Shortcut
@@ -302,7 +314,7 @@ Then Settings → Action Button → Shortcut → "Assistant". The shortcut holds
 | 0 | Action button → words → a task as JSON | Done |
 | 1a | The server, reachable from the Action button | Done |
 | 1b | My agent loop with a calendar read tool; Google sign-in | Built, in review |
-| 1 | Calendar writes behind approval, Google Tasks, `remember` and `forget`, the replies queue, Postgres | Started: adding an event is built |
+| 1 | Calendar writes behind approval, Google Tasks, `remember` and `forget`, the replies queue, Postgres | Started: adding an event is built, and the queue and log are in Postgres |
 | 2 | Long-term memory found by search (RAG) | Planned |
 | 3 | Evals, and the same agent rebuilt in LangGraph and compared with mine | Planned |
 | 4 | Email: search and read, drafts in my style | Planned |

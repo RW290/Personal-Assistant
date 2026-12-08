@@ -9,7 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from action_log import action_log
-from approvals import AlreadyDecided, Approval, DemoApprovals, NotFound, Status
+from agent import run_approved
+from approvals import AlreadyDecided, Approval, NotFound, Status, approvals
 from config import ASSISTANT_TOKEN
 
 SESSION_COOKIE = "assistant_session"
@@ -17,7 +18,6 @@ SESSION_SECONDS = 14 * 24 * 3600  # two weeks; Face ID passkeys in Milestone 4 m
 APP_DIR = Path(__file__).parent / "web" / "dist"
 
 router = APIRouter(prefix="/api")
-approvals = DemoApprovals()  # replaced by my approval queue in Milestone 1
 
 
 def _sign(text: str) -> str:
@@ -87,11 +87,16 @@ def reject(approval_id: str) -> Approval:
 
 def _decide(approval_id: str, approve: bool) -> Approval:
     try:
-        return approvals.decide(approval_id, approve)
+        item = approvals.decide(approval_id, approve)
     except NotFound:
         raise HTTPException(404, "No such approval.")
     except AlreadyDecided:
         raise HTTPException(409, "That one was already decided.")
+    if not approve:
+        return item
+    # The only place a write runs: after my tap, with the arguments exactly as they were queued.
+    ok, result = run_approved(item)
+    return approvals.finish(item.id, ok, result)
 
 
 def mount_app(app: FastAPI) -> None:

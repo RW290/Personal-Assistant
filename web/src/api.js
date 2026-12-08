@@ -3,7 +3,7 @@
 export class SignedOutError extends Error {}
 
 async function request(path, options = {}) {
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(path, {
     credentials: "same-origin",
     ...options,
     headers: { "Content-Type": "application/json", ...options.headers },
@@ -14,11 +14,15 @@ async function request(path, options = {}) {
   return body;
 }
 
+const post = (path, body) => request(path, { method: "POST", body: body && JSON.stringify(body) });
+
 export const api = {
-  me: () => request("/me"),
-  signIn: (token) => request("/login", { method: "POST", body: JSON.stringify({ token }) }),
-  signOut: () => request("/logout", { method: "POST" }),
-  approvals: (status) => request(status ? `/approvals?status=${status}` : "/approvals"),
-  approve: (id) => request(`/approvals/${id}/approve`, { method: "POST" }),
-  reject: (id) => request(`/approvals/${id}/reject`, { method: "POST" }),
+  me: () => request("/api/me"),
+  signIn: (token) => post("/api/login", { token }),
+  signOut: () => post("/api/logout"),
+  approvals: (status) => request(status ? `/api/approvals?status=${status}` : "/api/approvals"),
+  approve: (id) => post(`/api/approvals/${id}/approve`),
+  reject: (id) => post(`/api/approvals/${id}/reject`),
+  actions: () => request("/api/actions"),
+  ask: (text) => post("/ask", { text, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
 };

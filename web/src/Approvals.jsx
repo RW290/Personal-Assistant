@@ -28,31 +28,25 @@ export default function Approvals({ onSignedOut }) {
   useEffect(() => {
     setItems(null);
     load();
+    // Opening the app again from the home screen shows what arrived while it was closed.
+    const whenShown = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", whenShown);
+    return () => document.removeEventListener("visibilitychange", whenShown);
   }, [load]);
 
   async function decide(item, approve) {
+    setError("");
     try {
-      await (approve ? api.approve(item.id) : api.reject(item.id));
-      setItems((current) => current.filter((other) => other.id !== item.id));
+      const decided = await (approve ? api.approve(item.id) : api.reject(item.id));
+      // The card stays, now showing what happened, until the next refresh.
+      setItems((current) => current.map((other) => (other.id === item.id ? decided : other)));
     } catch (e) {
       handleError(e);
     }
   }
 
-  async function signOut() {
-    await api.signOut().catch(() => {});
-    onSignedOut();
-  }
-
   return (
-    <div className="page">
-      <header>
-        <h1>Approvals</h1>
-        <button className="link" onClick={signOut}>
-          Sign out
-        </button>
-      </header>
-
+    <>
       <nav className="tabs">
         <button className={tab === "pending" ? "active" : ""} onClick={() => setTab("pending")}>
           Waiting
@@ -74,6 +68,6 @@ export default function Approvals({ onSignedOut }) {
       <button className="link refresh" onClick={load}>
         Refresh
       </button>
-    </div>
+    </>
   );
 }

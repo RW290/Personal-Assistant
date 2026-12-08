@@ -1,10 +1,13 @@
-"""Approval queue items: the shape the web app shows, and made-up items until my approval queue exists."""
+"""The approval queue: every write waits here until I tap approve. In memory for now; Postgres replaces it later."""
 import datetime as dt
+import threading
+import uuid
 from typing import Literal
 
 from pydantic import BaseModel
 
 Status = Literal["pending", "approved", "rejected", "done", "failed"]
+KEEP_DAYS = 7
 
 
 class Approval(BaseModel):
@@ -15,9 +18,11 @@ class Approval(BaseModel):
     arguments: dict
     tools_used: list[str]
     request: str
+    request_id: str
     status: Status
     created_at: dt.datetime
     decided_at: dt.datetime | None = None
+    result: str | None = None  # what happened when it ran, once it is done or failed
 
 
 class NotFound(Exception):
@@ -28,84 +33,58 @@ class AlreadyDecided(Exception):
     pass
 
 
-def _next(weekday: int, today: dt.date) -> dt.date:
-    # The next given weekday (Monday is 0), not counting today.
-    return today + dt.timedelta(days=(weekday - today.weekday()) % 7 or 7)
+class ApprovalQueue:
+    def __init__(self):
+        self.items = {}
+        self.lock = threading.Lock()
 
+    def add(
+        self, *, summary: str, reason: str, tool: str, arguments: dict, tools_used: list[str], request: str,
+        request_id: str,
+    ) -> Approval:
+        item = Approval(
+            id=uuid.uuid4().hex,
+            summary=summary,
+            reason=reason,
+            tool=tool,
+            arguments=arguments,
+            tools_used=tools_used,
+            request=request,
+            request_id=request_id,
+            status="pending",
+            created_at=dt.datetime.now(dt.timezone.utc),
+        )
+        with self.lock:
+            self.items[item.id] = item
+        return item
 
-class DemoApprovals:
-    # Made-up items kept in memory. Approving one only changes its status; nothing runs.
-
-    def __init__(self) -> None:
-        now = dt.datetime.now(dt.timezone.utc)
-        friday, saturday = _next(4, now.date()), _next(5, now.date())
-        items = [
-            Approval(
-                id="demo-1",
-                summary=f"Add “Buy groceries” to your to-do list, due {friday:%a, %b} {friday.day}",
-                reason="You asked to add groceries to your list for Friday.",
-                tool="google_tasks.add_task",
-                arguments={"list": "My Tasks", "title": "Buy groceries", "due": friday.isoformat()},
-                tools_used=["google_tasks.list_tasklists"],
-                request="Add buy groceries to my to-do list for Friday",
-                status="pending",
-                created_at=now - dt.timedelta(minutes=3),
-            ),
-            Approval(
-                id="demo-2",
-                summary=f"Add “Dinner with Alex” to your calendar, {saturday:%a, %b} {saturday.day}, 7:00 to 9:00 PM",
-                reason="You asked for dinner with Alex on Saturday at seven, and your calendar is free then.",
-                tool="calendar.create_event",
-                arguments={
-                    "title": "Dinner with Alex",
-                    "start": f"{saturday.isoformat()}T19:00:00-04:00",
-                    "end": f"{saturday.isoformat()}T21:00:00-04:00",
-                },
-                tools_used=["calendar.list_events"],
-                request="Put dinner with Alex on my calendar Saturday at seven",
-                status="pending",
-                created_at=now - dt.timedelta(minutes=40),
-            ),
-            Approval(
-                id="demo-3",
-                summary="Save a reply to Jordan about Thursday's club meeting as a Gmail draft (not sent)",
-                reason="You asked me to tell Jordan you can make Thursday's meeting but will be 10 minutes late.",
-                tool="gmail.create_draft",
-                arguments={
-                    "to": "jordan@example.com",
-                    "subject": "Re: Club meeting Thursday",
-                    "body": "Hey Jordan, I can make it Thursday but I'll be about 10 minutes late. See you there!",
-                },
-                tools_used=["gmail.search"],
-                request="Tell Jordan I can make Thursday's meeting but I'll be ten minutes late",
-                status="pending",
-                created_at=now - dt.timedelta(hours=2),
-            ),
-            Approval(
-                id="demo-4",
-                summary="Add “Call mom” to your to-do list, due tomorrow",
-                reason="You asked to be reminded to call your mom tomorrow.",
-                tool="google_tasks.add_task",
-                arguments={"list": "My Tasks", "title": "Call mom", "due": (now.date() + dt.timedelta(days=1)).isoformat()},
-                tools_used=[],
-                request="Remind me to call mom tomorrow",
-                status="done",
-                created_at=now - dt.timedelta(days=1),
-                decided_at=now - dt.timedelta(days=1, minutes=-2),
-            ),
-        ]
-        self._items = {item.id: item for item in items}
-
-    def list(self, status: Status | None = None) -> list[Approval]:
-        items = [item for item in self._items.values() if status is None or item.status == status]
+    def list(self, status: Status | None = None, now: dt.datetime | None = None) -> list[Approval]:
+        cutoff = (now or dt.datetime.now(dt.timezone.utc)) - dt.timedelta(days=KEEP_DAYS)
+        with self.lock:
+            # A decided item is dropped after 7 days, like the action log. One still waiting stays.
+            self.items = {
+                key: item for key, item in self.items.items() if item.decided_at is None or item.decided_at > cutoff
+            }
+            items = [item for item in self.items.values() if status is None or item.status == status]
         return sorted(items, key=lambda item: item.created_at, reverse=True)
 
     def decide(self, approval_id: str, approve: bool) -> Approval:
-        item = self._items.get(approval_id)
-        if item is None:
-            raise NotFound(approval_id)
-        if item.status != "pending":
-            raise AlreadyDecided(approval_id)
-        item.status = "approved" if approve else "rejected"
-        item.decided_at = dt.datetime.now(dt.timezone.utc)
-        return item
+        with self.lock:
+            item = self.items.get(approval_id)
+            if item is None:
+                raise NotFound(approval_id)
+            if item.status != "pending":
+                raise AlreadyDecided(approval_id)
+            item.status = "approved" if approve else "rejected"
+            item.decided_at = dt.datetime.now(dt.timezone.utc)
+            return item
+
+    def finish(self, approval_id: str, ok: bool, result: str) -> Approval:
+        with self.lock:
+            item = self.items[approval_id]
+            item.status = "done" if ok else "failed"
+            item.result = result
+            return item
+
+
+approvals = ApprovalQueue()

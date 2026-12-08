@@ -40,6 +40,7 @@ class TheActionLog(unittest.TestCase):
                 "ok": True,
                 "error": None,
                 "duration_ms": 12,
+                "note": "",
             },
         )
 

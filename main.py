@@ -82,6 +82,10 @@ def health():
     return {"status": "ok"}
 
 
+def answer_title(result: dict) -> str:
+    return "\u2713 Waiting for your tap" if result["waiting"] else "\u2713 Answer"
+
+
 @app.post("/voice")
 def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
     local_tz = get_timezone(timezone)
@@ -112,12 +116,13 @@ def voice(file: UploadFile, timezone: str = Form(DEFAULT_TIMEZONE)):
         )
         return {
             "ok": True,
-            "title": "\u2713 Answer",
+            "title": answer_title(result),
             "message": result["answer"],
             "app_url": None,
             "transcript": transcript,
             "tool_calls": result["tool_calls"],
             "rounds": result["rounds"],
+            "waiting": result["waiting"],
         }
 
     try:
@@ -167,10 +172,11 @@ def ask(body: Ask):
     )
     return {
         "ok": True,
-        "title": "\u2713 Answer",
+        "title": answer_title(result),
         "message": result["answer"],
         "tool_calls": result["tool_calls"],
         "rounds": result["rounds"],
+        "waiting": result["waiting"],
     }
 
 

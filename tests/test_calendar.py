@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import calendar_tool
 import fake_calendar
 from calendar_tool import CALENDAR_LIST_EVENTS, ListEventsInput
+from calendar_write_tool import CALENDAR_ADD_EVENT, AddEventInput
 
 NEW_YORK = ZoneInfo("America/New_York")
 FRIDAY = 4  # Monday is 0
@@ -47,6 +48,47 @@ class TheToolDefinition(unittest.TestCase):
         ListEventsInput(start_date="2026-03-01", end_date="2026-03-31", reason="A month.")
         with self.assertRaises(ValueError):
             ListEventsInput(start_date="2026-03-01", end_date="2026-04-01", reason="Too long.")
+
+
+
+class TheAddToolDefinition(unittest.TestCase):
+    definition = CALENDAR_ADD_EVENT["definition"]
+    FIELDS = ["date", "duration_minutes", "reason", "start_time", "time_zone", "title"]
+
+    def test_the_name_starts_with_the_service_and_it_is_a_write_tool(self):
+        self.assertEqual(self.definition["name"], "calendar_add_event")
+        self.assertIs(CALENDAR_ADD_EVENT["is_write"], True)
+        self.assertIs(CALENDAR_LIST_EVENTS["is_write"], False)
+
+    def test_the_description_says_it_only_proposes(self):
+        self.assertGreaterEqual(self.definition["description"].count(". "), 4)
+        self.assertIn("It does not add the event", self.definition["description"])
+
+    def test_strict_mode_is_on_and_the_schema_fits_it(self):
+        schema = self.definition["input_schema"]
+        self.assertIs(self.definition["strict"], True)
+        self.assertIs(schema["additionalProperties"], False)
+        self.assertEqual(sorted(schema["required"]), self.FIELDS)
+        self.assertEqual(sorted(schema["properties"]), self.FIELDS)
+        self.assertEqual(schema["properties"]["date"]["format"], "date")
+        self.assertEqual(schema["properties"]["start_time"]["format"], "time")
+        text = json.dumps(schema)
+        for unsupported in ("minimum", "maximum", "minLength", "maxLength", "multipleOf"):
+            self.assertNotIn(unsupported, text)
+
+    def test_every_input_example_passes_the_schema(self):
+        for example in self.definition["input_examples"]:
+            AddEventInput.model_validate(example)
+
+    def test_the_definition_is_plain_data_with_fixed_example_dates(self):
+        json.dumps(self.definition)
+        self.assertEqual(self.definition["input_examples"][0]["date"], "2026-03-06")
+
+    def test_limits_a_schema_cannot_express_are_checked_in_code(self):
+        good = self.definition["input_examples"][0]
+        for change in ({"title": "   "}, {"title": "x" * 201}, {"duration_minutes": 0}, {"duration_minutes": 1441}):
+            with self.assertRaises(ValueError):
+                AddEventInput.model_validate({**good, **change})
 
 
 class TheToolResult(unittest.TestCase):

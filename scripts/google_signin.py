@@ -48,7 +48,7 @@ def main() -> None:
     verifier = secrets.token_urlsafe(64)
     url = google_auth.signin_url(client_id, redirect_uri, state, verifier)
 
-    print("Opening the browser. Sign in with the work account and allow read-only access to calendar events.")
+    print("Opening the browser. Sign in with the work account and allow it to see and change events on calendars you own.")
     print(f"If the browser doesn't open, open this link yourself:\n{url}\n")
     webbrowser.open(url)
 

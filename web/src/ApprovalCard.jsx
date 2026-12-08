@@ -33,6 +33,7 @@ export default function ApprovalCard({ item, onDecide }) {
 
       {/* Written by code from the exact arguments, so it says exactly what will run */}
       <h2>{item.summary}</h2>
+      {item.result && <p className={item.status === "failed" ? "error" : "result"}>{item.result}</p>}
 
       <dl>
         <dt>Why</dt>

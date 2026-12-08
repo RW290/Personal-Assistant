@@ -21,6 +21,14 @@ EVENTS = [
     ("fake-13", 1, SUNDAY, "12:00", "14:00", "Brunch with Alex Moreau"),
 ]
 
+ADDED = []  # events approved while the server runs, kept in memory only
+
+
+def add_event(title: str, start: dt.datetime, end: dt.datetime, time_zone: str) -> dict:
+    event = {"id": f"fake-added-{len(ADDED) + 1}", "title": title, "start": start.isoformat(), "end": end.isoformat()}
+    ADDED.append((start, event))
+    return event
+
 
 def list_events(start_date: dt.date, end_date: dt.date, local_tz: ZoneInfo, today: dt.date) -> list[dict]:
     found = []
@@ -31,5 +39,10 @@ def list_events(start_date: dt.date, end_date: dt.date, local_tz: ZoneInfo, toda
         starts = dt.datetime.combine(day, dt.time.fromisoformat(start), tzinfo=local_tz)
         ends = dt.datetime.combine(day, dt.time.fromisoformat(end), tzinfo=local_tz)
         found.append((starts, {"id": event_id, "title": title, "start": starts.isoformat(), "end": ends.isoformat()}))
+    for starts, event in ADDED:
+        if start_date <= starts.astimezone(local_tz).date() <= end_date:
+            shown = {**event, "start": starts.astimezone(local_tz).isoformat()}
+            shown["end"] = dt.datetime.fromisoformat(event["end"]).astimezone(local_tz).isoformat()
+            found.append((starts, shown))
     found.sort(key=lambda pair: pair[0])
     return [event for _, event in found]

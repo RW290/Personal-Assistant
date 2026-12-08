@@ -107,6 +107,37 @@ class TheRoutes(unittest.TestCase):
         self.assertEqual(body["waiting"], [waiting["id"]])
         self.assertEqual(fake_calendar.ADDED, [])
 
+    def test_each_approval_says_what_kind_of_change_it_is(self):
+        self.ask_for_dinner()
+        for tool, arguments in (
+            ("calendar_change_event", {"action": "change"}),
+            ("calendar_change_event", {"action": "delete"}),
+            ("memory_update", {"action": "remember", "text": "I don't eat shellfish"}),
+            ("memory_update", {"action": "forget", "memory_id": "0123abcd", "text": "I don't eat shellfish"}),
+            ("a_tool_that_was_removed", {}),
+        ):
+            self.queue.add(
+                summary="A made-up summary",
+                service="Made up",
+                reason="A made-up reason.",
+                tool=tool,
+                arguments=arguments,
+                tools_used=[],
+                request="A made-up request",
+                request_id="made-up-request",
+            )
+
+        kinds = [item["kind"] for item in self.server.get("/api/approvals", headers=SIGNED_IN).json()]
+
+        self.assertEqual(kinds, ["change", "forget", "remember", "delete", "change", "add"])
+
+    def test_a_decided_approval_keeps_its_kind(self):
+        (approval_id,) = self.ask_for_dinner()["waiting"]
+
+        rejected = self.server.post(f"/api/approvals/{approval_id}/reject", headers=SIGNED_IN).json()
+
+        self.assertEqual((rejected["status"], rejected["kind"]), ("rejected", "add"))
+
     def test_approving_runs_the_write_and_marks_it_done(self):
         (approval_id,) = self.ask_for_dinner()["waiting"]
 

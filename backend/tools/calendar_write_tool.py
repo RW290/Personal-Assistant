@@ -138,6 +138,7 @@ CALENDAR_ADD_EVENT = {
     "prepare": prepare,
     "summarize": summarize,
     "run": add_event,
+    "kind": lambda write: "add",
     "is_write": True,
     "label": "Add a calendar event",
     "service": calendar_tool.SERVICE,

@@ -130,7 +130,77 @@ function People({ data, vault, onChanged, onError }) {
           ))}
         </div>
       )}
-      <h2 className="section-title">About you</h2>
+    </>
+  );
+}
+
+function Reflect({ entries, vault, onChanged, onError }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState("");
+  if (!entries || !vault) return null;
+  const locked = entries.filter((entry) => entry.text === null).length;
+
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true);
+    setOutcome("");
+    try {
+      const result = await api.reflect(text);
+      setText("");
+      const found = result.proposed
+        ? `${result.proposed} ${result.proposed === 1 ? "thing" : "things"} from it ${
+            result.proposed === 1 ? "is" : "are"
+          } waiting for your tap in Approvals.`
+        : "Nothing in it to keep beyond the reflection itself.";
+      const skipped = result.skipped.length ? ` Left out: ${result.skipped.join("; ")}.` : "";
+      setOutcome(`Saved, encrypted. ${result.problem || found}${skipped}`);
+      onChanged();
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <h2 className="section-title">Reflections</h2>
+      {!vault.set_up ? (
+        <div className="card empty-card">
+          <p>Set up the Face ID lock above first: reflections are kept only encrypted.</p>
+        </div>
+      ) : (
+        <form className="card ask" onSubmit={save}>
+          <p className="muted">
+            How was your day? It's kept encrypted, and the people, notes, memories and to-dos in it are proposed for
+            your tap.
+          </p>
+          <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Today I…" />
+          <div className="ask-actions">
+            <button className="primary" disabled={busy || !text.trim()}>
+              {busy ? "Reading it…" : "Save reflection"}
+            </button>
+          </div>
+          {outcome && <p className="muted">{outcome}</p>}
+        </form>
+      )}
+      {entries.filter((entry) => entry.text !== null).map((entry) => (
+        <div className="card people" key={entry.id}>
+          <div className="person-row note">
+            <span>
+              <strong>{new Date(entry.time).toLocaleDateString()}</strong>
+              <span className="relation"> · {entry.text}</span>
+            </span>
+            <ForgetButton onForget={() => api.forgetReflection(entry.id)} onChanged={onChanged} onError={onError} />
+          </div>
+        </div>
+      ))}
+      {locked > 0 && (
+        <p className="muted">
+          {locked} {locked === 1 ? "reflection" : "reflections"}, locked
+        </p>
+      )}
     </>
   );
 }
@@ -139,6 +209,7 @@ export default function Memory({ onSignedOut }) {
   const [items, setItems] = useState(null); // null while loading
   const [people, setPeople] = useState(null);
   const [vault, setVault] = useState(null);
+  const [entries, setEntries] = useState(null);
   const [error, setError] = useState("");
 
   const onError = useCallback(
@@ -152,8 +223,14 @@ export default function Memory({ onSignedOut }) {
   const load = useCallback(async () => {
     setError("");
     try {
-      const [memories, known, lock] = await Promise.all([api.memories(), api.people(), api.vault()]);
+      const [memories, known, lock, kept] = await Promise.all([
+        api.memories(),
+        api.people(),
+        api.vault(),
+        api.reflections(),
+      ]);
       setItems(memories);
+      setEntries(kept);
       setPeople(known);
       setVault(lock);
     } catch (e) {
@@ -175,6 +252,8 @@ export default function Memory({ onSignedOut }) {
       {error && <p className="error-banner">{error}</p>}
       {items === null && <LoadingState label="Loading…" />}
       <People data={people} vault={vault} onChanged={load} onError={onError} />
+      <Reflect entries={entries} vault={vault} onChanged={load} onError={onError} />
+      <h2 className="section-title">About you</h2>
       {items?.length === 0 && (
         <div className="card empty-card">
           <p>Nothing remembered yet.</p>

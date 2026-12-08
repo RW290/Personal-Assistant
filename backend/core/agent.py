@@ -13,7 +13,9 @@ from backend.core.approvals import Approval, ApprovalQueue, approvals
 from backend.core.config import AGENT_MODEL, ANTHROPIC_API_KEY
 from backend.core.errors import ToolError
 from backend.core.recall import relevant
-from backend.tools import calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool, memory_tool, weather_tool
+from backend.tools import (
+    calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool, memory_tool, tasks_tool, weather_tool,
+)
 
 MAX_ROUNDS = 5
 MAX_EARLIER_TURNS = 6
@@ -34,6 +36,8 @@ TOOLS = [
     gmail_tool.GMAIL_SEARCH,
     memory_tool.MEMORY_UPDATE,
     weather_tool.WEATHER_FORECAST,
+    tasks_tool.TASKS_LIST,
+    tasks_tool.TASKS_UPDATE,
 ]
 TOOLS_BY_NAME = {tool["definition"]["name"]: tool for tool in TOOLS}
 TOOL_DEFINITIONS = [tool["definition"] for tool in TOOLS]

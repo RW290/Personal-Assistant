@@ -34,6 +34,14 @@ CREATE TABLE IF NOT EXISTS actions (
     service text NOT NULL,
     problem text NOT NULL
 );
+CREATE TABLE IF NOT EXISTS conversation (
+    id text PRIMARY KEY,
+    time timestamptz NOT NULL,
+    asked text NOT NULL,
+    answer text NOT NULL,
+    title text NOT NULL,
+    waiting jsonb NOT NULL
+);
 """
 
 

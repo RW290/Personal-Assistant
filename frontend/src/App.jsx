@@ -38,10 +38,15 @@ const SCREENS = [
   { id: "activity", label: "Activity", Icon: ActivityIcon },
 ];
 
+function screenFromLink() {
+  const asked = new URLSearchParams(window.location.search).get("screen");
+  return SCREENS.some((item) => item.id === asked) ? asked : "approvals";
+}
+
 export default function App() {
   // null while checking with the server, then true or false
   const [signedIn, setSignedIn] = useState(null);
-  const [screen, setScreen] = useState("approvals");
+  const [screen, setScreen] = useState(screenFromLink);
   const [turns, setTurns] = useState([]);
   const signedOut = useCallback(() => setSignedIn(false), []);
 

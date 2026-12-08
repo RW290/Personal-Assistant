@@ -1,13 +1,31 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, SignedOutError } from "./api.js";
 import { ProgressBar, Spinner } from "./Loading.jsx";
-
-const EARLIER_TURNS_SENT = 6;
 
 export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    api
+      .conversation()
+      .then((kept) => setTurns((shown) => kept.map((turn) => shown.find((old) => old.id === turn.id) ?? turn)))
+      .catch((e) => {
+        if (e instanceof SignedOutError) onSignedOut();
+      });
+  }, [setTurns, onSignedOut]);
+
+  async function startOver() {
+    setError("");
+    try {
+      await api.newConversation();
+      setTurns([]);
+    } catch (e) {
+      if (e instanceof SignedOutError) onSignedOut();
+      else setError(e.message);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -16,9 +34,11 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
     setBusy(true);
     setError("");
     try {
-      const earlier = turns.slice(-EARLIER_TURNS_SENT).map((turn) => ({ asked: turn.asked, answer: turn.message }));
-      const body = await api.ask(asked, earlier);
-      setTurns([...turns, { asked, title: body.title, message: body.message, waiting: body.waiting ?? [] }]);
+      const body = await api.ask(asked);
+      setTurns((shown) => [
+        ...shown,
+        { id: body.id, asked, title: body.title, message: body.message, waiting: body.waiting ?? [] },
+      ]);
       setText("");
     } catch (e) {
       if (e instanceof SignedOutError) onSignedOut();
@@ -59,15 +79,15 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
 
       {turns.length > 0 && (
         <div className="conversation-bar">
-          <p className="muted">Your next request continues this conversation.</p>
-          <button className="ghost-btn" disabled={busy} onClick={() => setTurns([])}>
+          <p className="muted">Your next request continues this conversation, typed or spoken.</p>
+          <button className="ghost-btn" disabled={busy} onClick={startOver}>
             New conversation
           </button>
         </div>
       )}
 
-      {[...turns].reverse().map((turn, index) => (
-        <article className="card" key={turns.length - index}>
+      {[...turns].reverse().map((turn) => (
+        <article className="card" key={turn.id}>
           <p className="meta">You asked: “{turn.asked}”</p>
           <h2>{turn.title}</h2>
           <p className="answer">{turn.message}</p>

@@ -11,7 +11,8 @@ from backend.core import agent, approvals, db
 from backend.core.action_log import ActionLog, PostgresActionLog
 from backend.core.approvals import AlreadyDecided, NotFound, PostgresApprovalQueue
 from backend.core.config import ASSISTANT_TOKEN
-from tests import fake_calendar
+from backend.core.conversation import PostgresConversation
+from tests import fake_calendar, test_conversation
 from tests.fake_model import FakeModel, tool_call
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -54,7 +55,7 @@ def log_a_call(log, tool: str, now: dt.datetime) -> None:
 class OnPostgres(unittest.TestCase):
     def setUp(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation")
         self.queue, self.log = PostgresApprovalQueue(URL), PostgresActionLog(URL)
 
 
@@ -147,6 +148,7 @@ class TheRoutesOnPostgres(OnPostgres):
     def setUp(self):
         super().setUp()
         self.server = TestClient(main.app)
+        main.conversation.clear()
         for target, name, value in (
             (approvals, "approvals", self.queue),
             (agent, "approvals", self.queue),
@@ -184,6 +186,14 @@ class TheRoutesOnPostgres(OnPostgres):
         self.assertEqual(len(fake_calendar.ADDED), 1)
         notes = [entry["note"] for entry in self.server.get("/api/actions", headers=SIGNED_IN).json()]
         self.assertEqual(notes, ["ran after I approved it", "waiting for my approval"])
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class TheConversationOnPostgres(test_conversation.TheStore):
+    def new_store(self):
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation")
+        return PostgresConversation(URL)
 
 
 if __name__ == "__main__":

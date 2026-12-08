@@ -71,6 +71,7 @@ class TheQueue(unittest.TestCase):
 class TheRoutes(unittest.TestCase):
     def setUp(self):
         self.server = TestClient(main.app)
+        main.conversation.clear()
         self.queue, self.actions = ApprovalQueue(), ActionLog()
         for target, name, value in (
             (approvals, "approvals", self.queue),

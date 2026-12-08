@@ -16,6 +16,7 @@ RECORDING = {"file": ("recording.m4a", b"made-up audio bytes")}
 class Voice(unittest.TestCase):
     def setUp(self):
         self.server = TestClient(main.app)
+        main.conversation.clear()
 
     def swap(self, target, name, value):
         patch = mock.patch.object(target, name, value)

@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import anthropic
 from pydantic import BaseModel, Field
 
+from backend.core import safety
 from backend.core.config import ANTHROPIC_API_KEY
 
 MODEL = "claude-haiku-5-5"
@@ -65,6 +66,7 @@ zone only if the speaker said one; never invent one."""
 
 def parse_task(transcript: str, local_tz: ZoneInfo) -> Task:
     try:
+        safety.check_cap()
         response = client.messages.parse(
             model=MODEL,
             max_tokens=4000,
@@ -74,11 +76,14 @@ def parse_task(transcript: str, local_tz: ZoneInfo) -> Task:
             messages=[{"role": "user", "content": transcript}],
             output_format=Task,
         )
+    except safety.CapReached as e:
+        raise TaskParseError(str(e)) from e
     except anthropic.APIConnectionError as e:
         raise TaskParseError("Couldn't reach Claude.") from e
     except anthropic.APIStatusError as e:
         raise TaskParseError(f"Claude returned an error ({e.status_code}): {e.message}") from e
 
+    safety.record(MODEL, getattr(response, "usage", None))
     if response.stop_reason == "refusal":
         raise TaskParseError("Claude declined this request.")
     if response.stop_reason == "max_tokens":

@@ -33,7 +33,8 @@ DESCRIPTION = f"""Searches and reads the user's recent email in Gmail. It covers
 "work" and "shopping", and only the last 7 days of each. Use it for any question about a \
 recent email, an order, a delivery, a receipt or what someone wrote. Never guess or answer \
 from memory: look here first. This tool only reads. It can't send, draft, delete, archive or \
-label an email.
+label an email. To see how the user writes before drafting an email, search with \
+the query "in:sent".
 
 action is "search" or "read". Search first. For a search, query is what to look for, written \
 the way it is typed into Gmail's search box: plain words, and operators such as from:, to:, \

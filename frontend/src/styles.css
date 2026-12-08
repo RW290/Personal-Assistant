@@ -342,6 +342,40 @@ h2 {
   --kind-soft: var(--memory-soft);
 }
 
+.approval.draft {
+  --kind: var(--pending);
+  --kind-soft: var(--pending-soft);
+}
+
+.draft {
+  margin-top: 10px;
+  display: grid;
+  gap: 4px;
+}
+
+.draft-line {
+  margin: 0;
+  font-size: 14px;
+}
+
+.draft-line span {
+  display: inline-block;
+  min-width: 64px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.draft-body {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  background: var(--card);
+  border-radius: 10px;
+}
+
 .approval .proposal-box {
   background: var(--kind-soft);
   border-color: transparent;

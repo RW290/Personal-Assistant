@@ -31,6 +31,16 @@ class RequiredEnvironmentTests(unittest.TestCase):
             ):
                 config._required("ANTHROPIC_API_KEY", "ANTHROPIC_KEY")
 
+    def test_a_space_or_line_break_around_a_value_is_dropped(self):
+        with patch.dict(os.environ, {"ANTHROPIC_KEY": "  pasted-test-value\n"}, clear=True):
+            self.assertEqual(config._required("ANTHROPIC_KEY", "ANTHROPIC_API_KEY"), "pasted-test-value")
+
+    def test_the_claude_key_is_read_from_anthropic_key_first(self):
+        with patch.dict(
+            os.environ, {"ANTHROPIC_KEY": "the-one-in-use", "ANTHROPIC_API_KEY": "an-older-one"}, clear=True
+        ):
+            self.assertEqual(config._required("ANTHROPIC_KEY", "ANTHROPIC_API_KEY"), "the-one-in-use")
+
 
 class TheEmbeddingsAddress(unittest.TestCase):
     def test_it_is_openais_own_api_unless_i_name_another(self):

@@ -8,7 +8,7 @@ load_dotenv()
 
 def _required(name: str, *aliases: str) -> str:
     for candidate in (name, *aliases):
-        value = os.environ.get(candidate, "")
+        value = os.environ.get(candidate, "").strip()
         if value:
             return value
     # Refuse to start rather than run half-configured (and, without a token, wide open).
@@ -24,7 +24,7 @@ def _https_address(name: str, default: str) -> str:
 
 
 ASSISTANT_TOKEN = _required("ASSISTANT_TOKEN")
-ANTHROPIC_API_KEY = _required("ANTHROPIC_API_KEY", "ANTHROPIC_KEY")
+ANTHROPIC_API_KEY = _required("ANTHROPIC_KEY", "ANTHROPIC_API_KEY")
 ELEVENLABS_API_KEY = _required("ELEVENLABS_API_KEY")
 
 AGENT_MODEL = "claude-haiku-5-5"

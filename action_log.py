@@ -22,6 +22,9 @@ class ActionLog:
         error: str | None,
         duration_ms: int,
         note: str = "",
+        what: str = "",
+        service: str = "",
+        problem: str = "",
         now: dt.datetime | None = None,
     ) -> None:
         now = now or dt.datetime.now(dt.timezone.utc)
@@ -36,6 +39,9 @@ class ActionLog:
             "error": error,
             "duration_ms": duration_ms,
             "note": note,
+            "what": what,
+            "service": service,
+            "problem": problem,
         }
         with self.lock:
             self.entries = self.still_kept(now) + [entry]

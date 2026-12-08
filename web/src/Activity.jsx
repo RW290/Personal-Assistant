@@ -1,46 +1,47 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, SignedOutError } from "./api.js";
+import { when } from "./when.js";
 
-function when(iso) {
-  return new Date(iso).toLocaleString([], {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+const AFTER_A_TAP = {
+  "waiting for my approval": ["pending", "Waiting for your tap"],
+  "ran after I approved it": ["done", "Done after your tap"],
+};
 
 function Entry({ entry }) {
-  const [showDetails, setShowDetails] = useState(false);
+  const [tone, words] = entry.ok ? AFTER_A_TAP[entry.note] ?? ["done", "Done"] : ["failed", "Didn't work"];
   return (
     <article className="card">
       <p className="meta">
         {when(entry.time)}
-        <span className={`status ${entry.ok ? "done" : "failed"}`}>{entry.ok ? "Worked" : "Failed"}</span>
+        <span className={`status ${tone}`}>{words}</span>
       </p>
-      <h2>
-        <code>{entry.tool}</code>
-        {entry.note && <span className="note">{entry.note}</span>}
-      </h2>
-      <dl>
-        <dt>Why</dt>
-        <dd>{entry.reason || "No reason given"}</dd>
-        <dt>You asked</dt>
-        <dd>“{entry.request}”</dd>
-        {entry.error && (
-          <>
-            <dt>Problem</dt>
-            <dd className="error">{entry.error}</dd>
-          </>
-        )}
-        <dt>Took</dt>
-        <dd>{entry.duration_ms} ms</dd>
-      </dl>
-      <button className="link small" onClick={() => setShowDetails(!showDetails)}>
-        {showDetails ? "Hide exact details" : "Show exact details"}
-      </button>
-      {showDetails && <pre>{JSON.stringify(entry.arguments, null, 2)}</pre>}
+
+      <h3>What it did</h3>
+      <p className="proposal">{entry.what}</p>
+
+      <h3>You asked</h3>
+      <p>“{entry.request}”</p>
+
+      {entry.reason && (
+        <>
+          <h3>Its reason</h3>
+          <p>{entry.reason}</p>
+        </>
+      )}
+
+      {entry.service && (
+        <>
+          <h3>{entry.note ? "Affects" : "Used"}</h3>
+          <p>{entry.service}</p>
+        </>
+      )}
+
+      {entry.problem && (
+        <>
+          <h3>What went wrong</h3>
+          <p className="error">{entry.problem}</p>
+        </>
+      )}
     </article>
   );
 }
@@ -65,7 +66,7 @@ export default function Activity({ onSignedOut }) {
 
   return (
     <>
-      <p className="muted">Every tool call from the last 7 days, newest first.</p>
+      <p className="muted">Everything the assistant did in the last 7 days, newest first.</p>
       {error && <p className="error">{error}</p>}
       {entries === null && <p className="muted">Loading…</p>}
       {entries?.length === 0 && <p className="empty muted">Nothing yet.</p>}

@@ -22,6 +22,7 @@ NOON = dt.datetime(2026, 3, 4, 12, 0, tzinfo=dt.timezone.utc)
 def add(queue: ApprovalQueue, summary: str = "Add “Lunch with Theo Lindqvist” to your calendar"):
     return queue.add(
         summary=summary,
+        service="Practice calendar (made-up events)",
         reason="A made-up reason.",
         tool="calendar_add_event",
         arguments={"title": "Lunch with Theo Lindqvist"},

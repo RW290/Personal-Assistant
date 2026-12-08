@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 import fake_calendar
 import google_calendar
+from calendar_tool import SERVICE
 from config import CALENDAR_SOURCE
 from errors import ToolError
 from task_parser import get_timezone
@@ -137,4 +138,6 @@ CALENDAR_ADD_EVENT = {
     "summarize": summarize,
     "run": add_event,
     "is_write": True,
+    "label": "Add a calendar event",
+    "service": SERVICE,
 }

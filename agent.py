@@ -147,6 +147,28 @@ def run_tool(call, local_tz: ZoneInfo, now: dt.datetime) -> tuple[str, str, dict
         ), None
 
 
+PLAIN_PROBLEMS = {
+    "unknown_tool": "It tried something it has no tool for, and was told so.",
+    "bad_arguments": "It filled in the details wrongly, and was told how to fix them.",
+    "tool_crash": "It failed in a way nobody planned for.",
+}
+
+
+def in_plain_words(call, problem: str, content: str, write: dict | None) -> dict:
+    """What a tool call did, for the Activity screen: no tool names and no raw arguments."""
+    tool = TOOLS_BY_NAME.get(call.name)
+    if tool is None:
+        return {"what": "Tried something it can't do", "service": "", "problem": PLAIN_PROBLEMS[problem]}
+    plain = {"what": tool["label"], "service": tool["service"], "problem": ""}
+    if problem:
+        plain["problem"] = PLAIN_PROBLEMS.get(problem, content)
+    elif write is not None:
+        plain["what"] = content
+    else:
+        plain["what"] = tool["describe"](tool["input_model"].model_validate(call.input))
+    return plain
+
+
 def waiting_message(waiting: list[Approval], failed: int) -> str:
     message = "Waiting for your tap in the app: " + "; ".join(item.summary for item in waiting) + "."
     if failed:
@@ -178,6 +200,9 @@ def run_approved(item: Approval, actions: ActionLog | None = None) -> tuple[bool
         error=None if ok else result,
         duration_ms=round((time.monotonic() - started) * 1000),
         note="ran after I approved it",
+        what=item.summary,
+        service=item.service,
+        problem="" if ok else result,
     )
     return ok, result
 
@@ -229,10 +254,17 @@ def run_agent(
             if write is not None:
                 item = queue.add(
                     summary=content,
+                    service=TOOLS_BY_NAME[call.name]["service"],
                     reason=reason,
                     tool=call.name,
                     arguments=write,
-                    tools_used=list(dict.fromkeys(done["tool"] for done in tool_calls if done["ok"])),
+                    tools_used=list(
+                        dict.fromkeys(
+                            done["tool"]
+                            for done in tool_calls
+                            if done["ok"] and not TOOLS_BY_NAME[done["tool"]]["is_write"]
+                        )
+                    ),
                     request=request,
                     request_id=request_id,
                 )
@@ -249,6 +281,7 @@ def run_agent(
                 error=content if problem else None,
                 duration_ms=duration_ms,
                 note="waiting for my approval" if write is not None else "",
+                **in_plain_words(call, problem, content, write),
             )
             if problem:
                 log.warning("agent: a tool call failed: %s", problem)

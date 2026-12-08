@@ -38,6 +38,7 @@ The web app's source is `web/src` (React, built by Vite), and its look is `web/s
 
 - The calls in `web/src/api.js` and the server routes they use. The server is the source of truth for what is waiting.
 - Each approval's `summary`, shown word for word. Code writes it from the exact arguments, so what is approved is exactly what runs.
+- Plain words on every screen, written for someone who has never seen the code: no tool names, no raw arguments, no JSON. An approval card shows three things: what I asked (`request`), what is proposed (`summary`) and what it affects (`service`). The Activity screen shows `what`, `service` and `problem` the same way.
 - Approve and Reject as buttons a person taps. Nothing approves on its own, on a timer or in bulk.
 - `web/public/sw.js` caching only the app's own files under `/app/`, never `/api` or `/ask`, so no personal data is stored on the phone.
 - Dependencies: React and Vite only. Ask before adding a UI kit or any other package.

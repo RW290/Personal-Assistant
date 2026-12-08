@@ -267,6 +267,44 @@ class TheActionLog(unittest.TestCase):
             self.assertGreaterEqual(entry["duration_ms"], 0)
             self.assertIsNotNone(dt.datetime.fromisoformat(entry["time"]).utcoffset())
 
+    def test_each_entry_also_says_what_happened_in_plain_words(self):
+        actions = ActionLog()
+        week = {"start_date": "2026-03-09", "end_date": "2026-03-15", "reason": "The user asked about next week."}
+        model = FakeModel(
+            [
+                tool_call("calendar_delete_event", {"reason": "The user asked to clear Friday."}),
+                tool_call("calendar_list_events", {**FRIDAY_CALL, "end_date": "2026-03-01"}),
+                tool_call("calendar_list_events", FRIDAY_CALL),
+                tool_call("calendar_list_events", week),
+                answer("You have dinner at 7 pm."),
+            ]
+        )
+
+        run("What's on Friday?", model, actions)
+
+        whole_week, one_day, bad_arguments, unknown = actions.list()
+        self.assertEqual(one_day["what"], "Looked at your calendar for Fri, Mar 6")
+        self.assertEqual(whole_week["what"], "Looked at your calendar from Mon, Mar 9 to Sun, Mar 15")
+        self.assertEqual(one_day["service"], "Practice calendar (made-up events)")
+        self.assertEqual(one_day["problem"], "")
+        self.assertEqual(bad_arguments["what"], "Look at your calendar")
+        self.assertEqual(bad_arguments["problem"], "It filled in the details wrongly, and was told how to fix them.")
+        self.assertEqual(unknown["what"], "Tried something it can't do")
+        self.assertEqual(unknown["service"], "")
+        for entry in actions.list():
+            for shown in (entry["what"], entry["service"], entry["problem"]):
+                self.assertNotIn("calendar_", shown)
+
+    def test_a_tool_error_is_shown_in_the_tools_own_words(self):
+        actions = ActionLog()
+        yesterday = {**DINNER_CALL, "date": "2026-03-03"}
+
+        run("Add dinner yesterday", FakeModel([tool_call("calendar_add_event", yesterday), answer("Which day?")]), actions)
+
+        (entry,) = actions.list()
+        self.assertEqual(entry["what"], "Add a calendar event")
+        self.assertIn("already passed", entry["problem"])
+
     def test_two_requests_get_different_ids(self):
         actions = ActionLog()
         for _ in range(2):
@@ -341,6 +379,7 @@ class AWriteWaitsForApproval(unittest.TestCase):
         (item,) = self.queue.list()
         self.assertEqual(item.status, "pending")
         self.assertEqual(item.summary, DINNER_SUMMARY)
+        self.assertEqual(item.service, "Practice calendar (made-up events)")
         self.assertEqual(item.reason, DINNER_CALL["reason"])
         self.assertEqual(item.tool, "calendar_add_event")
         self.assertEqual(
@@ -369,6 +408,16 @@ class AWriteWaitsForApproval(unittest.TestCase):
         (item,) = self.queue.list()
         self.assertEqual(item.tools_used, ["calendar_list_events"])
 
+    def test_two_writes_in_one_reply_do_not_count_each_other_as_tools_used(self):
+        coffee = {**DINNER_CALL, "title": "Coffee with Priya Raman", "start_time": "10:00:00"}
+        both = tool_call("calendar_add_event", DINNER_CALL)
+        both.content.append(tool_call("calendar_add_event", coffee, "toolu_test_2").content[1])
+
+        result, _ = self.ask([both])
+
+        self.assertEqual(len(result["waiting"]), 2)
+        self.assertEqual([item.tools_used for item in self.queue.list()], [[], []])
+
     def test_the_action_log_says_it_is_waiting(self):
         self.ask([tool_call("calendar_add_event", DINNER_CALL)])
 
@@ -376,6 +425,8 @@ class AWriteWaitsForApproval(unittest.TestCase):
         self.assertEqual(entry["tool"], "calendar_add_event")
         self.assertEqual(entry["ok"], True)
         self.assertEqual(entry["note"], "waiting for my approval")
+        self.assertEqual(entry["what"], DINNER_SUMMARY)
+        self.assertEqual(entry["service"], "Practice calendar (made-up events)")
 
     def test_a_start_time_that_has_passed_goes_back_to_claude_and_nothing_is_queued(self):
         yesterday = {**DINNER_CALL, "date": "2026-03-03"}
@@ -433,6 +484,9 @@ class RunningAnApprovedWrite(unittest.TestCase):
 
         ran, queued = self.actions.list()
         self.assertEqual(ran["note"], "ran after I approved it")
+        self.assertEqual(ran["what"], DINNER_SUMMARY)
+        self.assertEqual(ran["service"], "Practice calendar (made-up events)")
+        self.assertEqual(ran["problem"], "")
         self.assertEqual(ran["request_id"], queued["request_id"])
         self.assertEqual(ran["arguments"], self.item.arguments)
 

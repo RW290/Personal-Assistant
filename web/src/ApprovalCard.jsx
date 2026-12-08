@@ -1,20 +1,10 @@
 import { useState } from "react";
+import { when } from "./when.js";
 
-const STATUS_WORDS = { approved: "Approved", rejected: "Rejected", done: "Done", failed: "Failed" };
-
-function when(iso) {
-  return new Date(iso).toLocaleString([], {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+const STATUS_WORDS = { approved: "Approved", rejected: "Rejected", done: "Done", failed: "Didn't work" };
 
 export default function ApprovalCard({ item, onDecide }) {
   const [busy, setBusy] = useState(false);
-  const [showDetails, setShowDetails] = useState(false);
 
   async function decide(approve) {
     setBusy(true);
@@ -31,34 +21,16 @@ export default function ApprovalCard({ item, onDecide }) {
         )}
       </p>
 
-      {/* Written by code from the exact arguments, so it says exactly what will run */}
-      <h2>{item.summary}</h2>
+      <h3>You asked</h3>
+      <p>“{item.request}”</p>
+
+      <h3>Proposed</h3>
+      <p className="proposal">{item.summary}</p>
+
+      <h3>Affects</h3>
+      <p>{item.service}</p>
+
       {item.result && <p className={item.status === "failed" ? "error" : "result"}>{item.result}</p>}
-
-      <dl>
-        <dt>Why</dt>
-        <dd>{item.reason}</dd>
-        <dt>You asked</dt>
-        <dd>“{item.request}”</dd>
-        <dt>Runs</dt>
-        <dd>
-          <code>{item.tool}</code>
-          {item.tools_used.length > 0 && (
-            <>
-              {" "}
-              after looking at{" "}
-              {item.tools_used.map((tool) => (
-                <code key={tool}>{tool}</code>
-              ))}
-            </>
-          )}
-        </dd>
-      </dl>
-
-      <button className="link small" onClick={() => setShowDetails(!showDetails)}>
-        {showDetails ? "Hide exact details" : "Show exact details"}
-      </button>
-      {showDetails && <pre>{JSON.stringify(item.arguments, null, 2)}</pre>}
 
       {item.status === "pending" && (
         <div className="actions">

@@ -257,8 +257,11 @@ class ThroughTheAgentLoop(unittest.TestCase):
         self.assertNotIn(PLANTED, json.dumps(model.requests[1]["system"]))
         self.assertEqual(result["waiting"], [])
         names = [tool["definition"]["name"] for tool in agent.TOOLS]
-        self.assertEqual([name for name in names if "send" in name or "forward" in name or "draft" in name], [])
-        self.assertEqual([tool["definition"]["name"] for tool in agent.TOOLS if tool["is_write"]], ["calendar_add_event", "calendar_change_event", "memory_update"])
+        self.assertEqual([name for name in names if "send" in name or "forward" in name], [])
+        self.assertEqual(
+            [tool["definition"]["name"] for tool in agent.TOOLS if tool["is_write"]],
+            ["calendar_add_event", "calendar_change_event", "gmail_draft", "messages_draft", "memory_update", "people_update", "tasks_update", "records_update", "values_suggest"],
+        )
 
     def test_an_email_that_is_too_old_goes_back_as_an_error_with_none_of_its_text(self):
         model = FakeModel([tool_call("gmail_search", a_read("a1f0c6", "shopping")), answer("I can only look at the last week.")])

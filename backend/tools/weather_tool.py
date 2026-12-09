@@ -59,5 +59,6 @@ WEATHER_FORECAST = {
     "is_write": False,
     "label": "Look at the weather",
     "service": SERVICE,
+    "doing": "Checking the weather",
     "describe": lambda arguments: "Looked at the weather where you are",
 }

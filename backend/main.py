@@ -4,14 +4,16 @@ import logging
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from backend.core import files, progress, push, talk
 from backend.core.agent import AgentError, run_agent
-from backend.core.config import ASSISTANT_TOKEN, VOICE_MODE
+from backend.core.config import ASSISTANT_TOKEN, ELEVENLABS_VOICE_ID, TALK_LLM_TOKEN, VOICE_MODE
 from backend.core.conversation import conversation
-from backend.services.speech import TranscriptionError, transcribe
+from backend.core.replies import is_whats_new, read_out, replies
+from backend.services.speech import SpeechError, TranscriptionError, speak, transcribe
 from backend.services.task_parser import (
     DEFAULT_TIMEZONE,
     TaskParseError,
@@ -65,10 +67,23 @@ def is_public(request: Request) -> bool:
     )
 
 
+TALK_PATH = "/v1/chat/completions"
+
+
+def from_talk_agent(request: Request) -> bool:
+    # ElevenLabs holds only this token, never the main one, so it can reach nothing but Talk it through.
+    given = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    return bool(TALK_LLM_TOKEN) and hmac.compare_digest(given.encode(), TALK_LLM_TOKEN.encode())
+
+
 @app.middleware("http")
 async def require_sign_in(request: Request, call_next):
     if is_public(request):
         return await call_next(request)
+    if request.method == "POST" and request.url.path == TALK_PATH:
+        if from_talk_agent(request):
+            return await call_next(request)
+        return JSONResponse(error_body(401, "Talk it through needs TALK_LLM_TOKEN."), status_code=401)
 
     token = request.headers.get("x-assistant-token", "")
     # compare_digest takes the same time wherever the strings differ, so the token can't be guessed by timing.
@@ -76,6 +91,28 @@ async def require_sign_in(request: Request, call_next):
     if not (has_token or valid_session(request.cookies.get(SESSION_COOKIE, ""))):
         return JSONResponse(error_body(401, "Not signed in. Check the token in the Shortcut."), status_code=401)
     return await call_next(request)
+
+
+@app.post(TALK_PATH)
+async def talk_reply(request: Request):
+    try:
+        body = await request.json()
+    except ValueError as error:
+        raise HTTPException(400, "Send JSON.") from error
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Send a JSON object.")
+    try:
+        stream = talk.reply_stream(body)
+        first = next(stream)
+    except talk.TalkError as error:
+        raise HTTPException(400, str(error)) from error
+    log.info("talk: %d turns", len(body.get("messages") or []))
+
+    def everything():
+        yield first
+        yield from stream
+
+    return StreamingResponse(everything(), media_type="text/event-stream")
 
 
 @app.get("/")
@@ -127,7 +164,27 @@ def reply(request: Request, asked: str, result: dict) -> dict:
     }
 
 
-def heard(file: UploadFile) -> tuple[bytes, str]:
+def from_shortcut(request: Request) -> bool:
+    token = request.headers.get("x-assistant-token", "")
+    return bool(token) and hmac.compare_digest(token.encode(), ASSISTANT_TOKEN.encode())
+
+
+def pushed(request: Request, body: dict) -> dict:
+    """An Action button answer also goes to the web app as a notification, so tapping it opens the app."""
+    if not from_shortcut(request):
+        return body
+    screen = "approvals" if body.get("waiting") else "ask"
+    return {**body, "pushed": push.notify(body["title"], body["message"], f"/app/?screen={screen}")}
+
+
+def whats_new() -> dict:
+    unheard = replies.take_unheard()
+    log.info("replies: %d read out", len(unheard))  # the count only
+    return {"ok": True, "title": "\u2713 What's new", "message": read_out(unheard), "app_url": None,
+            "tool_calls": [], "rounds": 0, "waiting": [], "cards": []}
+
+
+def heard(file: UploadFile, allow_silence: bool = False) -> tuple[bytes, str]:
     """Returns the recording and its words, or raises the error to send back."""
     audio = file.file.read(MAX_AUDIO_BYTES + 1)
     if len(audio) > MAX_AUDIO_BYTES:
@@ -137,9 +194,29 @@ def heard(file: UploadFile) -> tuple[bytes, str]:
     except TranscriptionError as e:
         log.error("transcription failed: %s", e)
         raise HTTPException(502, "Couldn't transcribe the recording.")
-    if not transcript:
+    if not transcript and not allow_silence:
         raise HTTPException(400, "I didn't hear anything.")
     return audio, transcript
+
+
+class Speak(BaseModel):
+    text: str
+
+
+@app.post("/speak")
+def speak_aloud(body: Speak):
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "There's nothing to say.")
+    if not ELEVENLABS_VOICE_ID:
+        raise HTTPException(503, "No voice is chosen yet. Set ELEVENLABS_VOICE_ID in the server's secrets.")
+    try:
+        audio = speak(text)
+    except SpeechError as e:
+        log.error("speech failed: %s", e)
+        raise HTTPException(502, "Couldn't speak the reply.")
+    log.info("speak: %d characters, %d bytes of audio", len(text), len(audio))  # sizes only
+    return Response(audio, media_type="audio/mpeg")
 
 
 @app.post("/transcribe")
@@ -161,7 +238,10 @@ def voice(
     if local_tz is None:
         raise HTTPException(400, f"Unknown time zone {timezone!r}.")
 
-    audio, transcript = heard(file)
+    audio, transcript = heard(file, allow_silence=True)
+    # The Action button with no speech, or "what's new?", reads the replies queue without asking Claude.
+    if not transcript or is_whats_new(transcript):
+        return pushed(request, {**whats_new(), "transcript": transcript})
 
     if VOICE_MODE == "agent":
         earlier = conversation.list()
@@ -174,7 +254,7 @@ def voice(
             "voice: %d bytes of audio, %d characters, %d earlier turns, %d rounds, %d tool calls",
             len(audio), len(transcript), len(earlier), result["rounds"], len(result["tool_calls"]),
         )
-        return {**reply(request, transcript, result), "transcript": transcript}
+        return pushed(request, {**reply(request, transcript, result), "transcript": transcript})
 
     try:
         task = finish_task(parse_task(transcript, local_tz), local_tz)
@@ -184,14 +264,14 @@ def voice(
 
     # Sizes and kinds only, never content: I can't view or delete what sits in Replit's logs.
     log.info("voice: %d bytes of audio, %d characters, kind=%s", len(audio), len(transcript), task["kind"])
-    return {
+    return pushed(request, {
         "ok": True,
         "title": "\u2713 Received",
         "message": describe_task(task, local_tz),
         "app_url": None,  # Milestone 1: a link to the approval this request created
         "transcript": transcript,
         "task": task,
-    }
+    })
 
 
 class Ask(BaseModel):
@@ -199,6 +279,12 @@ class Ask(BaseModel):
     timezone: str = DEFAULT_TIMEZONE
     latitude: float | None = None
     longitude: float | None = None
+    progress_id: str | None = None
+
+
+@app.get("/api/progress/{progress_id}")
+def show_progress(progress_id: str):
+    return {"step": progress.get_step(progress_id)}
 
 
 @app.post("/ask")
@@ -212,19 +298,60 @@ def ask(request: Request, body: Ask):
     if len(text) > MAX_ASK_CHARACTERS:
         raise HTTPException(413, "That request is too long.")
 
+    if is_whats_new(text):
+        return pushed(request, whats_new())
+
+    progress_id = body.progress_id if body.progress_id and progress.PROGRESS_ID.fullmatch(body.progress_id) else None
     earlier = conversation.list()
     try:
-        result = run_agent(text, local_tz, earlier=earlier, location=rough_place(body.latitude, body.longitude))
+        result = run_agent(
+            text, local_tz, earlier=earlier, location=rough_place(body.latitude, body.longitude),
+            on_step=lambda step: progress.set_step(progress_id, step),
+        )
     except AgentError as e:
         log.error("ask failed: %s", e.kind)  # the code only: the message can hold content
         raise HTTPException(502, str(e))
+    finally:
+        progress.finish(progress_id)
 
     # Sizes and counts only, never content.
     log.info(
         "ask: %d characters in, %d out, %d earlier turns, %d rounds, %d tool calls",
         len(text), len(result["answer"]), len(earlier), result["rounds"], len(result["tool_calls"]),
     )
-    return reply(request, text, result)
+    return pushed(request, reply(request, text, result))
+
+
+@app.post("/api/ask-file")
+def ask_file(
+    request: Request,
+    file: UploadFile,
+    text: str = Form(...),
+    timezone: str = Form(DEFAULT_TIMEZONE),
+    latitude: float | None = Form(None),
+    longitude: float | None = Form(None),
+):
+    local_tz = get_timezone(timezone)
+    if local_tz is None:
+        raise HTTPException(400, f"Unknown time zone {timezone!r}.")
+    text = text.strip() or "What's in this file?"
+    if len(text) > MAX_ASK_CHARACTERS:
+        raise HTTPException(413, "That request is too long.")
+    data = file.file.read(files.MAX_PDF_BYTES + 1)
+    try:
+        block = files.as_block(data)
+    except files.FileProblem as error:
+        raise HTTPException(400, str(error)) from error
+    name = (file.filename or "a file")[:80]
+    earlier = conversation.list()
+    try:
+        result = run_agent(text, local_tz, earlier=earlier, location=rough_place(latitude, longitude), attachments=[block])
+    except AgentError as e:
+        log.error("ask-file failed: %s", e.kind)
+        raise HTTPException(502, str(e))
+    log.info("ask-file: %s, %d bytes, %d rounds, %d tool calls", block["source"]["media_type"], len(data),
+             result["rounds"], len(result["tool_calls"]))
+    return reply(request, f"{text} (with {name})", result)
 
 
 app.include_router(web_router)

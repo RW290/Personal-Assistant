@@ -9,7 +9,7 @@ Personal Assistant 101 is a personal project. I build it for myself and I'm its 
 - **Google Calendar:** reads my events to answer questions like "what's on Friday?", and adds, changes or deletes an event only when I approve that one change with a tap. It never changes my calendar on its own.
 - **Google Tasks:** reads my to-do lists to answer questions about them, and adds, changes or marks a to-do done only when I approve that one change with a tap. It never deletes a to-do.
 - **Gmail:** reads my email, read-only, to answer questions about it and, from the email I sent, to learn how I write and to find what I said I'd do. It can't send or delete email, and it doesn't save drafts in Gmail: when I ask for one, it writes the draft in the app, and I open it in my mail app and send it myself.
-- **Google Drive (only once I turn it on):** searches my work account's Drive and reads Google Docs, Sheets, Slides and plain text files, read-only, to answer questions about them. It never changes, moves, shares or deletes a file, and it doesn't keep a copy: the text of a file is sent to Claude only for the request that asked about it.
+- **Google Drive (only once I turn it on):** searches my work account's Drive and reads Google Docs, Sheets, Slides, PDFs and plain text files, read-only, to answer questions about them. It never changes, moves, shares or deletes a file, and it doesn't keep a copy: the text of a file, or a whole PDF, is sent to Claude only for the request that asked about it.
 
 ## How it's handled
 

@@ -37,6 +37,14 @@ export const api = {
       progress_id: progressId,
       ...place,
     }),
+  askFile: (text, file, place) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    form.append("text", text);
+    form.append("timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (place) Object.entries(place).forEach(([key, value]) => form.append(key, String(value)));
+    return request("/api/ask-file", { method: "POST", body: form });
+  },
   progress: (progressId) => request(`/api/progress/${progressId}`),
   transcribe: (recording, name) => {
     const form = new FormData();

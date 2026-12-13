@@ -121,3 +121,16 @@ class TestRunAll(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MeterPricesTest(unittest.TestCase):
+    def test_each_call_is_priced_at_its_own_model(self):
+        from types import SimpleNamespace
+
+        usage = SimpleNamespace(input_tokens=1_000_000, output_tokens=0, cache_creation_input_tokens=0, cache_read_input_tokens=0)
+        client = SimpleNamespace(messages=SimpleNamespace(create=lambda **request: SimpleNamespace(usage=usage)))
+        meter = runner.Meter(client)
+        meter.create(model="claude-haiku-5-5")
+        meter.create(model="claude-opus-5-5")
+        self.assertAlmostEqual(meter.cost(meter.calls[:1]), 0.10)
+        self.assertAlmostEqual(meter.cost(meter.calls[1:]), 4.00)

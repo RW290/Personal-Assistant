@@ -536,26 +536,38 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
           }}
         />
         <div className="ask-actions">
-          <button type="button" className="secondary" disabled={busy || mode === "reflect"} onClick={() => picker.current?.click()}>
-            Attach
+          <button
+            type="button"
+            className="secondary tool-btn"
+            aria-label="Attach a file"
+            title="Attach a file"
+            disabled={busy || mode === "reflect"}
+            onClick={() => picker.current?.click()}
+          >
+            <PaperclipIcon />
           </button>
           {canRecord && (
             <button
               type="button"
-              className={recording ? "secondary recording" : "secondary"}
+              className={recording ? "secondary tool-btn recording" : "secondary tool-btn"}
+              aria-label={writing ? "Writing it down" : recording ? "Stop and write it down" : "Speak and write it down"}
+              title={writing ? "Writing it down…" : recording ? "Stop" : "Speak: I'll type what you say"}
               disabled={busy || writing}
               onClick={speak}
             >
-              <span className="btn-content">
-                {writing && <Spinner size={15} />}
-                {recording && <span className="recording-dot" />}
-                <span>{writing ? "Writing it down…" : recording ? "Stop" : "Speak"}</span>
-              </span>
+              {writing ? <Spinner size={15} /> : recording ? <span className="recording-dot" /> : <WaveIcon />}
             </button>
           )}
           {canRecord && (
-            <button type="button" className="secondary voice-btn" disabled={busy || recording || writing} onClick={openVoice}>
-              Voice
+            <button
+              type="button"
+              className="secondary tool-btn voice-btn"
+              aria-label="Voice conversation"
+              title="Voice conversation"
+              disabled={busy || recording || writing}
+              onClick={openVoice}
+            >
+              <MicIcon />
             </button>
           )}
           <button className="primary" disabled={busy || recording || writing || (!text.trim() && !attached)}>
@@ -577,5 +589,38 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
         />
       )}
     </div>
+  );
+}
+
+function Icon({ children }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+function PaperclipIcon() {
+  return (
+    <Icon>
+      <path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" />
+    </Icon>
+  );
+}
+
+function WaveIcon() {
+  return (
+    <Icon>
+      <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4" />
+    </Icon>
+  );
+}
+
+function MicIcon() {
+  return (
+    <Icon>
+      <rect x="9" y="2.5" width="6" height="12" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" />
+    </Icon>
   );
 }

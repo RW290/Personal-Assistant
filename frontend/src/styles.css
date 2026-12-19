@@ -632,6 +632,14 @@ button.danger {
   flex: 1;
 }
 
+.tool-btn {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
 .secondary.recording {
   color: var(--danger);
   border-color: var(--danger);

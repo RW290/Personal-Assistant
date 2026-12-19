@@ -38,7 +38,7 @@ The full rules are in [RULES.md](RULES.md).
 
 ## How it's built
 
-The core is my own agent loop on Claude's Messages API, with no agent framework: tool calling, an approval queue and an action log, written with Claude Code and reviewed by me line by line. Later the same agent is rebuilt in LangGraph and compared with mine on the same evals.
+The core is my own agent loop on Claude's Messages API, with no agent framework: tool calling, an approval queue and an action log, written with Claude Code and reviewed by me line by line. The same agent is also rebuilt in LangGraph (`backend/langgraph_agent`), with approval as an interrupt, and compared with mine on the same evals (`python scripts/run_evals.py --loop both`).
 
 Python and FastAPI, a React web app, Postgres, ElevenLabs for speech, OpenAI embeddings for searching memory, hosted on Replit. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 

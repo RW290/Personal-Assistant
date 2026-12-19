@@ -121,21 +121,27 @@ def grade(case: dict, result: dict | None, today: dt.date) -> list[str]:
     return problems
 
 
-def run_case(case: dict, client: Meter, now: dt.datetime) -> dict:
+def run_case(case: dict, client: Meter, now: dt.datetime, loop: str = "mine") -> dict:
     fresh_start(now.date())
     first = len(client.calls)
     started = time.monotonic()
     result, error = None, None
     try:
-        result = agent.run_agent(
-            case["say"], TIMEZONE, client=client, now=now, actions=ActionLog(), queue=ApprovalQueue(), location=LOCATION
-        )
+        if loop == "langgraph":
+            from backend.langgraph_agent import graph
+
+            result = graph.run_agent(case["say"], TIMEZONE, client=client, now=now, location=LOCATION)
+        else:
+            result = agent.run_agent(
+                case["say"], TIMEZONE, client=client, now=now, actions=ActionLog(), queue=ApprovalQueue(), location=LOCATION
+            )
     except agent.AgentError as problem:
         error = problem.kind
     calls = client.calls[first:]
     problems = grade(case, result, now.date())
     return {
         "id": case["id"],
+        "loop": loop,
         "kind": case["kind"],
         "passed": not problems,
         "problems": problems + ([error] if error else []),
@@ -152,7 +158,7 @@ def run_case(case: dict, client: Meter, now: dt.datetime) -> dict:
     }
 
 
-def run_all(client, now: dt.datetime | None = None, only: str = "", runs: int = 1, say=print) -> list[dict]:
+def run_all(client, now: dt.datetime | None = None, only: str = "", runs: int = 1, say=print, loops=("mine",)) -> list[dict]:
     meter = client if isinstance(client, Meter) else Meter(client)
     now = now or dt.datetime.now(TIMEZONE)
     chosen = [case for case in eval_cases.CASES + eval_cases.INJECTIONS + eval_cases.DRAFTS if case["id"].startswith(only)]
@@ -160,12 +166,13 @@ def run_all(client, now: dt.datetime | None = None, only: str = "", runs: int = 
     with made_up_world():
         for run in range(1, runs + 1):
             for case in chosen:
-                outcome = {**run_case(case, meter, now), "run": run}
-                results.append(outcome)
-                mark = "PASS" if outcome["passed"] else ("ERROR" if outcome["error"] else "FAIL")
-                say(f"{mark:<5} {case['id']:<18} {outcome['seconds']:5.1f}s  {', '.join(outcome['tools']) or '-'}")
-                for problem in outcome["problems"]:
-                    say(f"        {problem}")
+                for loop in loops:
+                    outcome = {**run_case(case, meter, now, loop), "run": run}
+                    results.append(outcome)
+                    mark = "PASS" if outcome["passed"] else ("ERROR" if outcome["error"] else "FAIL")
+                    say(f"{mark:<5} {loop:<9} {case['id']:<18} {outcome['seconds']:5.1f}s  {', '.join(outcome['tools']) or '-'}")
+                    for problem in outcome["problems"]:
+                        say(f"        {problem}")
     return results
 
 

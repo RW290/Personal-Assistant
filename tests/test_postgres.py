@@ -296,3 +296,26 @@ class TheLockOnPostgres(unittest.TestCase):
         self.assertNotIn("made-up private note", dump)
         people_store.forget(maya["id"])
         self.assertEqual(PostgresPeople(URL).list_notes(), [])
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class LangGraphOnPostgres(unittest.TestCase):
+    def test_a_paused_write_is_resumed_by_a_new_graph_after_a_restart(self):
+        from zoneinfo import ZoneInfo
+
+        from backend.langgraph_agent import graph
+        from tests.fake_model import FakeModel, tool_call
+
+        fake_calendar.reset()
+        self.addCleanup(fake_calendar.reset)
+        tz = ZoneInfo("America/New_York")
+        now = dt.datetime(2026, 3, 4, 14, 30, tzinfo=tz)
+        dinner = {"title": "Dinner with Sam", "date": "2026-03-06", "start_time": "19:00", "duration_minutes": 90,
+                  "time_zone": None, "reason": "Asked."}
+        with graph.postgres_checkpointer(URL) as saver:
+            saver.setup()
+            paused = graph.run_agent("Add dinner", tz, client=FakeModel([tool_call("calendar_add_event", dinner)]),
+                                     now=now, checkpointer=saver)
+        with graph.postgres_checkpointer(URL) as saver:
+            fresh = graph.build(FakeModel([]), tz, now, checkpointer=saver)
+            self.assertEqual(graph.decide({"graph": fresh, "thread": paused["thread"]}, approve=True), "Added to your calendar.")

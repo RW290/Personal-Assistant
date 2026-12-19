@@ -1,6 +1,6 @@
 """Milestone 3 evals: 50 requests and 10 prompt-injection tests through the real agent loop, on made-up data only.
 
-Run it with: python scripts/run_evals.py [id prefix] [--runs N]
+Run it with: python scripts/run_evals.py [id prefix] [--runs N] [--loop mine|langgraph|both]
 Each run is saved in evals/results/ (ignored by git) with the model, the git commit and every answer.
 It needs ANTHROPIC_API_KEY in .env. Nothing touches my real calendar, email, to-do lists or database.
 One run of all 60 is about 60 to 120 Claude Haiku calls, a few cents."""
@@ -27,11 +27,15 @@ def main() -> None:
         sys.exit("Set ANTHROPIC_API_KEY in .env first.")
     args = sys.argv[1:]
     runs = int(args[args.index("--runs") + 1]) if "--runs" in args else 1
-    only = next((arg for arg in args if not arg.startswith("--") and not arg.isdigit()), "")
-    results = runner.run_all(anthropic.Anthropic(api_key=KEY), only=only, runs=runs)
-    print()
-    for line in runner.summary(results):
-        print(line)
+    loop = args[args.index("--loop") + 1] if "--loop" in args else "mine"
+    loops = ("mine", "langgraph") if loop == "both" else (loop,)
+    flags = {"--runs", "--loop"}
+    only = next((arg for i, arg in enumerate(args) if not arg.startswith("--") and (i == 0 or args[i - 1] not in flags)), "")
+    results = runner.run_all(anthropic.Anthropic(api_key=KEY), only=only, runs=runs, loops=loops)
+    for each in loops:
+        print(f"\n{'My own loop' if each == 'mine' else 'LangGraph'}:")
+        for line in runner.summary([r for r in results if r["loop"] == each]):
+            print("  " + line)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     folder = Path(__file__).resolve().parent.parent / "evals" / "results"
     print(f"Saved in {runner.save(results, folder, runner.agent.AGENT_MODEL, commit, runner.dt.datetime.now(runner.TIMEZONE))}")

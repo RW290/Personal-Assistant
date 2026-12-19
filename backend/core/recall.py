@@ -1,20 +1,22 @@
-"""Picks the memories that go to Claude with a request: all of them while there are few, else the pinned ones and the closest in meaning."""
+"""Picks the memories that go to Claude with a request: all of them while there are few, else the pinned ones and the
+best matches from hybrid search (meaning + keywords, see retrieval.py), reranked by Claude when RERANK=on."""
 import logging
-import math
 
+from backend.core import retrieval
+from backend.core.config import RERANK
 from backend.core.memory import memory
 from backend.services import embeddings
 from backend.services.embeddings import EmbeddingError
 
 EMBEDDINGS = embeddings
 MATCHES = 5
+RERANKING = RERANK
+RERANK_CLIENT = None  # the agent's Claude client by default; tests put a fake here
 
 log = logging.getLogger("assistant")
 
 
-def similarity(a: list[float], b: list[float]) -> float:
-    lengths = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
-    return sum(x * y for x, y in zip(a, b)) / lengths if lengths else 0.0
+similarity = retrieval.similarity
 
 
 def closest(question: list[float], items: list[dict], count: int) -> list[dict]:
@@ -42,6 +44,11 @@ def relevant(asked: str) -> tuple[list[dict], int]:
         item["embedding"] = vector
         memory.set_embedding(item["id"], vector)
 
-    matches = pinned + closest(vectors[0], rest, MATCHES)
+    found = memory.search(asked, vectors[0], retrieval.CANDIDATES)
+    if RERANKING:
+        from backend.core import agent
+
+        found = retrieval.rerank(RERANK_CLIENT or agent.claude, asked, found, MATCHES)
+    matches = pinned + found[:MATCHES]
     log.info("recall: %d of %d memories sent, %d newly embedded", len(matches), len(remembered), len(missing))
     return sorted(matches, key=lambda item: item["time"]), len(remembered)

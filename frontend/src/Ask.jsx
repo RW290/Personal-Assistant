@@ -31,7 +31,17 @@ function greeting() {
 }
 const QUIET_MS = 1400;
 
-export default function Ask({ turns, setTurns, onSignedOut, onReview, onApprovalsChanged = () => {} }) {
+export default function Ask({
+  turns,
+  setTurns,
+  conversations = [],
+  onRefreshConversations = () => {},
+  onOpenConversation,
+  onDeleteConversation,
+  onSignedOut,
+  onReview,
+  onApprovalsChanged = () => {},
+}) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -171,7 +181,9 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
       return;
     }
     try {
-      setSaved(await api.conversations());
+      const list = await api.conversations();
+      setSaved(list);
+      onRefreshConversations();
     } catch (e) {
       if (e instanceof SignedOutError) onSignedOut();
       else setError(e.message);
@@ -180,6 +192,11 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
 
   async function reopen(chat) {
     setError("");
+    if (onOpenConversation) {
+      await onOpenConversation(chat);
+      setSaved(null);
+      return;
+    }
     try {
       setTurns(await api.openConversation(chat.id));
       setSaved(null);
@@ -190,6 +207,11 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
   }
 
   async function forgetSaved(chat) {
+    if (onDeleteConversation) {
+      await onDeleteConversation(chat);
+      setSaved((shown) => shown && shown.filter((item) => item.id !== chat.id));
+      return;
+    }
     try {
       await api.deleteConversation(chat.id);
       setSaved((shown) => shown.filter((item) => item.id !== chat.id));
@@ -293,6 +315,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
       await api.newConversation();
       setTurns([]);
       setSaved(null);
+      onRefreshConversations();
     } catch (e) {
       if (e instanceof SignedOutError) onSignedOut();
       else setError(e.message);
@@ -395,6 +418,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
       setText("");
       setAttached(null);
       setMode(null);
+      onRefreshConversations();
       if (talkingRef.current || speakIt) sayAloud(body.message, talkingRef.current);
     } catch (e) {
       if (e instanceof SignedOutError) onSignedOut();
@@ -462,9 +486,9 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
 
       {error && !voice && <p className="error-banner">{error}</p>}
 
-      <div className="conversation-bar">
+      <div className="conversation-bar mobile-only-flex">
         <button className="ghost-btn" onClick={showSaved}>
-          {saved ? "Hide past conversations" : "Past conversations"}
+          {saved ? "Hide past conversations" : `Past conversations${conversations.length ? ` (${conversations.length})` : ""}`}
         </button>
         {turns.length > 0 && (
           <button className="ghost-btn" disabled={busy} onClick={startOver}>
@@ -474,7 +498,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
       </div>
 
       {saved && (
-        <div className="card saved-list">
+        <div className="card saved-list mobile-only">
           {saved.length === 0 && <p className="muted">No saved conversations yet.</p>}
           {saved.map((chat) => (
             <div className="saved-row" key={chat.id}>

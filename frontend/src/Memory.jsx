@@ -459,6 +459,15 @@ function Decisions({ entries, vault, onChanged, onError }) {
   );
 }
 
+const MEMORY_SECTIONS = [
+  { id: "all", label: "All" },
+  { id: "people", label: "People" },
+  { id: "reflect", label: "Reflections" },
+  { id: "values", label: "Values" },
+  { id: "decisions", label: "Decisions" },
+  { id: "about", label: "About you" },
+];
+
 export default function Memory({ onSignedOut }) {
   const [items, setItems] = useState(null); // null while loading
   const [people, setPeople] = useState(null);
@@ -466,6 +475,7 @@ export default function Memory({ onSignedOut }) {
   const [entries, setEntries] = useState(null);
   const [kept, setKept] = useState(null);
   const [decided, setDecided] = useState(null);
+  const [section, setSection] = useState("all");
   const [showGraph, setShowGraph] = useState(false);
   const [error, setError] = useState("");
 
@@ -503,6 +513,8 @@ export default function Memory({ onSignedOut }) {
     load();
   }, [load]);
 
+  const show = (id) => section === "all" || section === id;
+
   return (
     <>
       <p className="lead">
@@ -512,10 +524,25 @@ export default function Memory({ onSignedOut }) {
       </p>
       {error && <p className="error-banner">{error}</p>}
       {items === null && <LoadingState label="Loading…" />}
-      {items !== null && people && (
-        <button className="secondary graph-open" onClick={() => setShowGraph(true)}>
-          See it all as a graph
-        </button>
+      {items !== null && (
+        <div className="memory-toolbar">
+          <nav className="pill-tabs" aria-label="Memory sections">
+            {MEMORY_SECTIONS.map((item) => (
+              <button
+                key={item.id}
+                className={section === item.id ? "pill-tab active" : "pill-tab"}
+                onClick={() => setSection(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+          {people && (
+            <button className="secondary small graph-open-inline" onClick={() => setShowGraph(true)}>
+              See as graph
+            </button>
+          )}
+        </div>
       )}
       {showGraph && (
         <GraphGuard onClose={() => setShowGraph(false)}>
@@ -524,19 +551,27 @@ export default function Memory({ onSignedOut }) {
           </Suspense>
         </GraphGuard>
       )}
-      <People data={people} vault={vault} onChanged={load} onError={onError} />
-      <Reflect entries={entries} vault={vault} onChanged={load} onError={onError} />
-      <Values entries={kept} vault={vault} onChanged={load} onError={onError} />
-      <Decisions entries={decided} vault={vault} onChanged={load} onError={onError} />
-      <h2 className="section-title">About you</h2>
-      {items?.length === 0 && (
-        <div className="card empty-card">
-          <p>Nothing remembered yet.</p>
-        </div>
+      {show("people") && <People data={people} vault={vault} onChanged={load} onError={onError} />}
+      {show("reflect") && <Reflect entries={entries} vault={vault} onChanged={load} onError={onError} />}
+      {show("values") && <Values entries={kept} vault={vault} onChanged={load} onError={onError} />}
+      {show("decisions") && <Decisions entries={decided} vault={vault} onChanged={load} onError={onError} />}
+      {show("about") && (
+        <>
+          <h2 className="section-title">About you</h2>
+          {items?.length === 0 && (
+            <div className="card empty-card">
+              <p>Nothing remembered yet.</p>
+            </div>
+          )}
+          {items?.length > 0 && (
+            <div className="memory-grid">
+              {items.map((item) => (
+                <Item key={item.id} item={item} onChanged={load} onError={onError} />
+              ))}
+            </div>
+          )}
+        </>
       )}
-      {items?.map((item) => (
-        <Item key={item.id} item={item} onChanged={load} onError={onError} />
-      ))}
     </>
   );
 }

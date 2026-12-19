@@ -17,6 +17,7 @@ from backend.core.conversation import conversation
 from backend.core.memory import MAX_PINNED, memory
 from backend.core import push, safety
 from backend.core import imports as importing
+from backend.core import talk
 from backend.core import reflections as reflecting
 from backend.core.people import people
 from backend.core.replies import replies
@@ -340,6 +341,25 @@ def run_import(body: Import) -> dict:
     except importing.ImportFailed as error:
         raise HTTPException(400, str(error)) from error
     return {"proposed": len(queued), "skipped": skipped}
+
+class TalkSummary(BaseModel):
+    person_id: str
+    transcript: list[dict]
+    timezone: str = DEFAULT_TIMEZONE
+
+
+@router.post("/talk/summary")
+def talk_summary(body: TalkSummary) -> dict:
+    local_tz = get_timezone(body.timezone)
+    if local_tz is None:
+        raise HTTPException(400, f"Unknown time zone {body.timezone!r}.")
+    try:
+        queued = talk.propose_note(body.person_id, body.transcript, TOOLS_BY_NAME, approvals, local_tz,
+                                   dt.datetime.now(local_tz))
+    except talk.TalkError as error:
+        raise HTTPException(400, str(error)) from error
+    return {"proposed": 1, "approval_id": queued.id}
+
 
 class ValueEntry(BaseModel):
     layer: str = "principle"

@@ -23,6 +23,7 @@
 - **Web search**: looks up current facts on the web, like opening hours or news, when I turn it on.
 - **Save from the web**: "save this page" with a link reads the page and keeps the link with a one-line summary, after my tap.
 - **Help with decisions**: reasons with the values, principles and exceptions I wrote down, kept encrypted, and says when they conflict.
+- **Talk it through**: a live spoken conversation about something personal, with a short summary kept, after my tap, as a private note on that person.
 - **Imports**: brings in my Apple Notes and Instagram saved posts, with each thing it finds waiting for my tap.
 - **Morning briefing**: a short summary when I ask for it: the weather where I am, today's calendar and, later, open commitments.
 

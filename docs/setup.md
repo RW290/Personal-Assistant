@@ -116,6 +116,15 @@ Set `VOICE_MODE=agent` so spoken requests go through the agent loop. Add the web
 - **Apple Notes**, on your Mac: `python scripts/import_notes.py "Folder name" --server https://<your-app>`. macOS asks once to let Terminal control Notes. It reads only the folders you name, 50 notes at a time, and each thing found waits in Approvals.
 - **Instagram saved posts**: in Instagram, request "Download your information" in **JSON** format, unzip it, then run `python scripts/import_instagram.py path/to/your_instagram_activity/saved/saved_posts.json --server https://<your-app>`. Each saved post waits in Approvals as a saved page.
 
+## 12. Talk it through (optional)
+
+A live spoken conversation for personal things, run on ElevenLabs Agents with this server as its brain. Read ElevenLabs' current terms for Agents first, since the whole conversation passes through it.
+
+1. Make a long random secret (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) and put it in `.env` and Replit Secrets as `TALK_LLM_TOKEN`. It only opens the Talk it through route, so it's never the main token.
+2. In ElevenLabs, create an agent, pick your voice, and under LLM choose **Custom LLM**. Server URL: `https://<your-app>/v1`; model ID: anything (it's ignored). Add a secret named `OPENAI_API_KEY` holding the same `TALK_LLM_TOKEN`; ElevenLabs sends it as a Bearer token. The agent's own system prompt is ignored: the server always uses its own.
+3. To bring in a person or your values, start the conversation with extra body `{"person_id": "<id from the Memory screen>", "share_values": true}`. Their notes and your values are read only while the Face ID lock is open.
+4. Afterwards, `POST /api/talk/summary` with `{"person_id": ..., "transcript": [{"role": "user", "text": ...}, ...]}` proposes a two-to-four sentence summary as a sealed note on that person, waiting in Approvals.
+
 ## What assumes it's me
 
 Nothing in the code holds my real details, but a few defaults are mine. Change them for yourself:

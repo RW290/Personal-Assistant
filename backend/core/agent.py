@@ -389,25 +389,121 @@ def with_attachments(name: str, problem: str, content: str):
     return [{"type": "text", "text": content}, *extra] if extra else content
 
 
-def run_agent(
-    request: str,
-    local_tz: ZoneInfo,
-    client=None,
-    now: dt.datetime | None = None,
-    actions: ActionLog | None = None,
-    queue: ApprovalQueue | None = None,
-    earlier: list[dict] | None = None,
-    location: tuple | None = None,
-    on_step=None,
-    attachments: list[dict] | None = None,
-) -> dict:
-    client = client or claude
-    on_step = on_step or (lambda step: None)
-    now = now or dt.datetime.now(local_tz)
-    actions = action_log if actions is None else actions
-    queue = approvals if queue is None else queue
-    request_id = uuid.uuid4().hex
+def handle_calls(turn: dict, calls) -> tuple[list, list, list]:
+    """Runs one round of tool calls: reads run, writes are queued (or run on their own where allowed), and every call is
+    logged. Shared by my own loop and the LangGraph runtime, so both behave the same. Returns the tool results for
+    Claude, what waits for a tap, and what already ran."""
+    client, request, request_id = turn["client"], turn["request"], turn["request_id"]
+    local_tz, now, location = turn["local_tz"], turn["now"], turn["location"]
+    actions, queue, on_step = turn["actions"], turn["queue"], turn["on_step"]
+    tool_calls, cards = turn["tool_calls"], turn["cards"]
+    revisions = turn["revisions"]
+    results = []
+    waiting = []
+    done_now = []
+    for call in calls:
+        on_step(TOOLS_BY_NAME.get(call.name, {}).get("doing", "Working on it"))
+        started = time.monotonic()
+        problem, content, write = run_tool(call, local_tz, now, location)
+        review = TOOLS_BY_NAME.get(call.name, {}).get("review")
+        if write is not None and review and revisions < MAX_REVISIONS:
+            on_step("Checking the draft")
+            fixes = review_draft(client, request, review(write))
+            if fixes:
+                revisions += 1
+                problem, write = "needs_revision", None
+                content = (
+                    "Before this goes to the user, a review found: " + " ".join(fixes)
+                    + f" Fix the draft and call {call.name} again."
+                )
+        duration_ms = round((time.monotonic() - started) * 1000)
+        reason = str(call.input.get("reason", ""))
+        sensitive = TOOLS_BY_NAME.get(call.name, {}).get("sensitive", lambda arguments: False)(call.input)
+        kept_request = SENSITIVE_REQUEST if sensitive else request
+        kept_arguments = {"action": call.input.get("action"), "kept": "encrypted"} if sensitive else call.input
+        ran_now = False
+        if write is not None:
+            item = queue.add(
+                summary=content,
+                service=TOOLS_BY_NAME[call.name]["service"],
+                reason=reason,
+                tool=call.name,
+                arguments=write,
+                tools_used=list(
+                    dict.fromkeys(
+                        done["tool"]
+                        for done in tool_calls
+                        if done["ok"] and not TOOLS_BY_NAME.get(done["tool"], {}).get("is_write")
+                    )
+                ),
+                request=kept_request,
+                request_id=request_id,
+            )
+            if TOOLS_BY_NAME[call.name].get("runs_now", lambda write: False)(write):
+                # Calendar adds and changes run straight away and are logged; nothing waits for a tap.
+                ok, result = run_approved(queue.decide(item.id, True), actions, note=RAN_ON_ITS_OWN)
+                queue.finish(item.id, ok, result)
+                ran_now = True
+                if ok:
+                    done_now.append(content)
+                    problem, write, content = "", None, f"Done, no tap needed: {content}. {result}"
+                else:
+                    problem, write, content = "tool_error", None, f"Tried to {content[:1].lower() + content[1:]}, but it failed: {result}"
+            else:
+                waiting.append(item)
 
+        if ran_now:
+            log.info("agent: ran %s on its own", call.name)
+            tool_calls.append({"tool": call.name, "arguments": call.input, "ok": not problem})
+            results.append({"type": "tool_result", "tool_use_id": call.id, "content": content, "is_error": bool(problem)})
+            continue
+        # The action log holds content, so it lives apart from the server log, which gets numbers and codes only.
+        actions.add(
+            request_id=request_id,
+            request=kept_request,
+            tool=call.name,
+            arguments=kept_arguments,
+            reason=reason,
+            ok=not problem,
+            error=content if problem else None,
+            duration_ms=duration_ms,
+            note="waiting for my approval" if write is not None else "",
+            **in_plain_words(call, problem, content, write),
+        )
+        if problem:
+            log.warning("agent: a tool call failed: %s", problem)
+        elif write is not None:
+            log.info("agent: queued %s for approval", call.name)
+        else:
+            log.info("agent: ran %s, %d characters back", call.name, len(content))
+            shown = {(card["kind"], card["id"]) for card in cards}
+            cards.extend([
+                card for card in TOOLS_BY_NAME[call.name]["cards"](content) if (card["kind"], card["id"]) not in shown
+            ])
+        tool_calls.append({"tool": call.name, "arguments": call.input, "ok": not problem})
+        results.append(
+            {"type": "tool_result", "tool_use_id": call.id, "content": with_attachments(call.name, problem, content),
+             "is_error": bool(problem)}
+        )
+
+    turn["revisions"] = revisions
+    return results, waiting, done_now
+
+
+def waiting_result(turn: dict, calls, waiting: list, done_now: list, rounds: int) -> dict:
+    """A write ends the request: the answer is written by code, and Claude is not asked again."""
+    failed = sum(1 for done in turn["tool_calls"][-len(calls):] if not done["ok"])
+    return {
+        "answer": waiting_message(waiting, failed, done_now),
+        "tool_calls": turn["tool_calls"],
+        "rounds": rounds,
+        "waiting": [item.id for item in waiting],
+        "cards": turn["cards"][:MAX_CARDS],
+    }
+
+
+def start_request(request: str, now: dt.datetime, queue, earlier: list[dict] | None, attachments: list[dict] | None):
+    """The system prompt and messages for one request: the earlier turns of the conversation, then the request."""
     earlier = (earlier or [])[-MAX_EARLIER_TURNS:]
     asked = "\n".join([turn["asked"] for turn in earlier[-TURNS_SEARCHED:]] + [request])
     remembered, total = relevant(asked)
@@ -425,10 +521,38 @@ def run_agent(
         messages.append({"role": "user", "content": turn["asked"]})
         messages.append({"role": "assistant", "content": with_outcomes(turn["answer"], turn.get("waiting"), decided)})
     messages.append({"role": "user", "content": [*attachments, {"type": "text", "text": request}] if attachments else request})
-    tool_calls = []
-    cards = []
-    revisions = 0
-    container = None
+    return system, messages
+
+
+def new_turn(client, request, local_tz, now, location, actions, queue, on_step) -> dict:
+    return {
+        "client": client, "request": request, "request_id": uuid.uuid4().hex, "local_tz": local_tz, "now": now,
+        "location": location, "actions": actions, "queue": queue, "on_step": on_step,
+        "tool_calls": [], "cards": [], "revisions": 0,
+    }
+
+
+def run_agent(
+    request: str,
+    local_tz: ZoneInfo,
+    client=None,
+    now: dt.datetime | None = None,
+    actions: ActionLog | None = None,
+    queue: ApprovalQueue | None = None,
+    earlier: list[dict] | None = None,
+    location: tuple | None = None,
+    on_step=None,
+    attachments: list[dict] | None = None,
+) -> dict:
+    client = client or claude
+    on_step = on_step or (lambda step: None)
+    now = now or dt.datetime.now(local_tz)
+    actions = action_log if actions is None else actions
+    queue = approvals if queue is None else queue
+
+    system, messages = start_request(request, now, queue, earlier, attachments)
+    turn = new_turn(client, request, local_tz, now, location, actions, queue, on_step)
+    tool_calls, cards, container, request_id = turn["tool_calls"], turn["cards"], None, turn["request_id"]
 
     for round_number in range(1, MAX_ROUNDS + 1):
         on_step("Thinking" if round_number == 1 else "Putting the answer together")
@@ -458,104 +582,9 @@ def run_agent(
 
         # Claude's reply goes back exactly as it came, thinking blocks included.
         messages.append({"role": "assistant", "content": response.content})
-        results = []
-        waiting = []
-        done_now = []
-        for call in calls:
-            on_step(TOOLS_BY_NAME.get(call.name, {}).get("doing", "Working on it"))
-            started = time.monotonic()
-            problem, content, write = run_tool(call, local_tz, now, location)
-            review = TOOLS_BY_NAME.get(call.name, {}).get("review")
-            if write is not None and review and revisions < MAX_REVISIONS:
-                on_step("Checking the draft")
-                fixes = review_draft(client, request, review(write))
-                if fixes:
-                    revisions += 1
-                    problem, write = "needs_revision", None
-                    content = (
-                        "Before this goes to the user, a review found: " + " ".join(fixes)
-                        + f" Fix the draft and call {call.name} again."
-                    )
-            duration_ms = round((time.monotonic() - started) * 1000)
-            reason = str(call.input.get("reason", ""))
-            sensitive = TOOLS_BY_NAME.get(call.name, {}).get("sensitive", lambda arguments: False)(call.input)
-            kept_request = SENSITIVE_REQUEST if sensitive else request
-            kept_arguments = {"action": call.input.get("action"), "kept": "encrypted"} if sensitive else call.input
-            ran_now = False
-            if write is not None:
-                item = queue.add(
-                    summary=content,
-                    service=TOOLS_BY_NAME[call.name]["service"],
-                    reason=reason,
-                    tool=call.name,
-                    arguments=write,
-                    tools_used=list(
-                        dict.fromkeys(
-                            done["tool"]
-                            for done in tool_calls
-                            if done["ok"] and not TOOLS_BY_NAME.get(done["tool"], {}).get("is_write")
-                        )
-                    ),
-                    request=kept_request,
-                    request_id=request_id,
-                )
-                if TOOLS_BY_NAME[call.name].get("runs_now", lambda write: False)(write):
-                    # Calendar adds and changes run straight away and are logged; nothing waits for a tap.
-                    ok, result = run_approved(queue.decide(item.id, True), actions, note=RAN_ON_ITS_OWN)
-                    queue.finish(item.id, ok, result)
-                    ran_now = True
-                    if ok:
-                        done_now.append(content)
-                        problem, write, content = "", None, f"Done, no tap needed: {content}. {result}"
-                    else:
-                        problem, write, content = "tool_error", None, f"Tried to {content[:1].lower() + content[1:]}, but it failed: {result}"
-                else:
-                    waiting.append(item)
-
-            if ran_now:
-                log.info("agent: ran %s on its own", call.name)
-                tool_calls.append({"tool": call.name, "arguments": call.input, "ok": not problem})
-                results.append({"type": "tool_result", "tool_use_id": call.id, "content": content, "is_error": bool(problem)})
-                continue
-            # The action log holds content, so it lives apart from the server log, which gets numbers and codes only.
-            actions.add(
-                request_id=request_id,
-                request=kept_request,
-                tool=call.name,
-                arguments=kept_arguments,
-                reason=reason,
-                ok=not problem,
-                error=content if problem else None,
-                duration_ms=duration_ms,
-                note="waiting for my approval" if write is not None else "",
-                **in_plain_words(call, problem, content, write),
-            )
-            if problem:
-                log.warning("agent: a tool call failed: %s", problem)
-            elif write is not None:
-                log.info("agent: queued %s for approval", call.name)
-            else:
-                log.info("agent: ran %s, %d characters back", call.name, len(content))
-                shown = {(card["kind"], card["id"]) for card in cards}
-                cards += [
-                    card for card in TOOLS_BY_NAME[call.name]["cards"](content) if (card["kind"], card["id"]) not in shown
-                ]
-            tool_calls.append({"tool": call.name, "arguments": call.input, "ok": not problem})
-            results.append(
-                {"type": "tool_result", "tool_use_id": call.id, "content": with_attachments(call.name, problem, content),
-                 "is_error": bool(problem)}
-            )
-
+        results, waiting, done_now = handle_calls(turn, calls)
         if waiting:
-            # A write ends the request: the answer is written by code, and Claude is not asked again.
-            failed = sum(1 for done in tool_calls[-len(calls):] if not done["ok"])
-            return {
-                "answer": waiting_message(waiting, failed, done_now),
-                "tool_calls": tool_calls,
-                "rounds": round_number,
-                "waiting": [item.id for item in waiting],
-                "cards": cards[:MAX_CARDS],
-            }
+            return waiting_result(turn, calls, waiting, done_now, round_number)
         messages.append({"role": "user", "content": results})
 
     raise AgentError("too_many_rounds", f"Stopped after {MAX_ROUNDS} rounds without a final answer.")

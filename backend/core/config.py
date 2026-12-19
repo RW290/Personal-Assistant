@@ -31,9 +31,9 @@ ELEVENLABS_TTS_MODEL = os.environ.get("ELEVENLABS_TTS_MODEL", "").strip() or "el
 
 AGENT_MODEL = "claude-haiku-5-5"
 REFLECTION_MODEL = "claude-opus-5-5"
-VOICE_MODE = os.environ.get("VOICE_MODE", "").strip().lower() or "task"
-if VOICE_MODE not in ("task", "agent"):
-    raise RuntimeError("VOICE_MODE must be task or agent")
+AGENT_RUNTIME = os.environ.get("AGENT_RUNTIME", "").strip().lower() or "langgraph"
+if AGENT_RUNTIME not in ("langgraph", "router", "loop"):
+    raise RuntimeError("AGENT_RUNTIME must be langgraph, router or loop")
 WEB_SEARCH = os.environ.get("WEB_SEARCH", "").strip().lower() or "off"
 if WEB_SEARCH not in ("on", "off"):
     raise RuntimeError("WEB_SEARCH must be on or off")

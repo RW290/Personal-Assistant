@@ -11,21 +11,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.core import files, modes, progress, push, talk
 from backend.core import reflections as reflecting
-from backend.core.agent import TOOLS_BY_NAME, AgentError, run_agent
+from backend.core.agent import TOOLS_BY_NAME, AgentError
+from backend.core.runtime import run_agent
 from backend.core.approvals import approvals
 from backend.core.modes import Mode
-from backend.core.config import ASSISTANT_TOKEN, ELEVENLABS_VOICE_ID, TALK_LLM_TOKEN, VOICE_MODE
+from backend.core.config import ASSISTANT_TOKEN, ELEVENLABS_VOICE_ID, TALK_LLM_TOKEN
 from backend.core.conversation import conversation
 from backend.core.replies import is_whats_new, read_out, replies
 from backend.services.speech import SpeechError, TranscriptionError, speak, transcribe
-from backend.services.task_parser import (
-    DEFAULT_TIMEZONE,
-    TaskParseError,
-    describe_task,
-    finish_task,
-    get_timezone,
-    parse_task,
-)
+from backend.core.zones import DEFAULT_TIMEZONE, get_timezone
 from backend.webapp import APP_DIR, SESSION_COOKIE, mount_app, valid_session
 from backend.webapp import router as web_router
 
@@ -266,35 +260,18 @@ def voice(
     if not transcript or is_whats_new(transcript):
         return pushed(request, {**whats_new(), "transcript": transcript})
 
-    if VOICE_MODE == "agent":
-        earlier = conversation.list()
-        try:
-            result = run_agent(transcript, local_tz, earlier=earlier, location=rough_place(latitude, longitude))
-        except AgentError as e:
-            log.error("voice: the agent failed: %s", e.kind)  # the code only: the message can hold content
-            raise HTTPException(502, str(e))
-        log.info(
-            "voice: %d bytes of audio, %d characters, %d earlier turns, %d rounds, %d tool calls",
-            len(audio), len(transcript), len(earlier), result["rounds"], len(result["tool_calls"]),
-        )
-        return pushed(request, {**reply(request, transcript, result), "transcript": transcript})
-
+    earlier = conversation.list()
     try:
-        task = finish_task(parse_task(transcript, local_tz), local_tz)
-    except TaskParseError as e:
-        log.error("task parsing failed: %s", e)
+        result = run_agent(transcript, local_tz, earlier=earlier, location=rough_place(latitude, longitude))
+    except AgentError as e:
+        log.error("voice: the agent failed: %s", e.kind)  # the code only: the message can hold content
         raise HTTPException(502, str(e))
-
-    # Sizes and kinds only, never content: I can't view or delete what sits in Replit's logs.
-    log.info("voice: %d bytes of audio, %d characters, kind=%s", len(audio), len(transcript), task["kind"])
-    return pushed(request, {
-        "ok": True,
-        "title": "\u2713 Received",
-        "message": describe_task(task, local_tz),
-        "app_url": None,  # Milestone 1: a link to the approval this request created
-        "transcript": transcript,
-        "task": task,
-    })
+    # Sizes and counts only, never content: I can't view or delete what sits in Replit's logs.
+    log.info(
+        "voice: %d bytes of audio, %d characters, %d earlier turns, %d rounds, %d tool calls",
+        len(audio), len(transcript), len(earlier), result["rounds"], len(result["tool_calls"]),
+    )
+    return pushed(request, {**reply(request, transcript, result), "transcript": transcript})
 
 
 class Ask(BaseModel):

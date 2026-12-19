@@ -170,7 +170,7 @@ class TheLocationOnBothRoutes(unittest.TestCase):
     def test_a_spoken_request_carries_it_too(self):
         self.use_model()
         recording = {"file": ("recording.m4a", b"made-up audio bytes", "audio/m4a")}
-        with mock.patch.object(main, "VOICE_MODE", "agent"), mock.patch.object(main, "transcribe", return_value="Brief me"):
+        with mock.patch.object(main, "transcribe", return_value="Brief me"):
             response = self.server.post(
                 "/voice", files=recording, data={"latitude": "12.3456789", "longitude": "45.6543211"}, headers=SIGNED_IN
             )

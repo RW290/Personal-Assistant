@@ -8,10 +8,11 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from backend.core import config
 from backend.core.errors import ToolError
-from backend.services import google_tasks
+from backend.services import google_tasks, tasks_mcp
 
-TASKS = google_tasks
+TASKS = tasks_mcp if config.GOOGLE_MCP == "on" else google_tasks
 SERVICE = "Google Tasks"
 MAX_TITLE_CHARACTERS = 200
 TASK_ID = re.compile(r"[A-Za-z0-9_-]+~[A-Za-z0-9_-]+")

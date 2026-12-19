@@ -1,0 +1,16 @@
+{
+  "values": [
+    {"layer": "core", "text": "Never break a promise I made to a friend.", "example": ""},
+    {"layer": "principle", "text": "Career: pick the job where I will learn the most.", "example": ""}
+  ],
+  "decisions": [
+    {
+      "id": "concert-vs-move",
+      "situation": "I promised a friend I'd help him move on Saturday, then got free concert tickets for that afternoon.",
+      "options": ["help him move", "go to the concert"],
+      "chose": "help him move",
+      "why": "I said I would.",
+      "tags": ["promises", "conflict"]
+    }
+  ]
+}

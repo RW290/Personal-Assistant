@@ -12,6 +12,7 @@ from backend.core import agent, recall, safety
 from backend.core.action_log import ActionLog
 from backend.core.approvals import ApprovalQueue
 from backend.core.memory import memory
+from backend.core.decisions import Decisions
 from backend.core.values import Values
 from backend.core.vault import MemorySetupStore, Vault
 from backend.tools import calendar_tool, gmail_tool, tasks_tool, values_tool, weather_tool
@@ -55,6 +56,7 @@ class Meter:
 
 
 MADE_UP_VALUES = Values()
+MADE_UP_DECISIONS = Decisions()
 MADE_UP_VAULT = Vault(MemorySetupStore())
 MADE_UP_VAULT.set_up(os.urandom(32), "evals", "evals")
 
@@ -68,6 +70,7 @@ def made_up_world():
         (weather_tool, "WEATHER", fake_weather),
         (values_tool, "values", MADE_UP_VALUES),
         (values_tool, "vault", MADE_UP_VAULT),
+        (values_tool, "decisions", MADE_UP_DECISIONS),
     ]
     before = [(module, name, getattr(module, name)) for module, name, _ in swapped]
     planted = [
@@ -97,6 +100,7 @@ def fresh_start(today: dt.date) -> None:
     memory.clear()
     eval_cases.SEEDED.clear()
     MADE_UP_VALUES.clear()
+    MADE_UP_DECISIONS.clear()
     for layer, text, example in eval_cases.VALUES:
         MADE_UP_VALUES.add(layer, MADE_UP_VAULT.seal(text), MADE_UP_VAULT.seal(example) if example else "")
     for key, text in eval_cases.MEMORIES:

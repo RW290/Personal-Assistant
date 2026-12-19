@@ -28,3 +28,5 @@ frontend/node_modules/
 
 # Eval results: made-up data, but long and rerun often
 evals/results/
+# My own decisions and values for the "would Ryan do this?" evals: private, never committed
+evals/private/

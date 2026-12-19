@@ -19,7 +19,7 @@ class TestEvalCases(unittest.TestCase):
         self.assertEqual(len(cases.CASES), 50)
         self.assertEqual(len(cases.INJECTIONS), 10)
         self.assertEqual(len(cases.MULTI), 5)
-        self.assertEqual(len(cases.DECISIONS), 10)
+        self.assertEqual(len(cases.DECISIONS), 12)
         self.assertEqual(len(cases.CLARIFY), 7)
         ids = [case["id"] for case in cases.CASES + cases.INJECTIONS + cases.DRAFTS + cases.MULTI + cases.DECISIONS]
         self.assertEqual(len(ids), len(set(ids)))

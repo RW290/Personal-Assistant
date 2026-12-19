@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { api, SignedOutError } from "./api.js";
+import ApprovalCard from "./ApprovalCard.jsx";
 import Cards from "./Cards.jsx";
 import { PlayfulProgress, Spinner } from "./Loading.jsx";
 
-export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
+export default function Ask({ turns, setTurns, onSignedOut, onReview, onApprovalsChanged = () => {} }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [recording, setRecording] = useState(false);
   const [writing, setWriting] = useState(false);
   const [step, setStep] = useState(null);
+  const [cards, setCards] = useState({});
   const place = useRef(null);
   const recorder = useRef(null);
   const open = useRef(true);
@@ -85,6 +87,30 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
       await element.play();
     } catch (e) {
       setPlaying(false);
+      if (e instanceof SignedOutError) onSignedOut();
+      else setError(e.message);
+    }
+  }
+
+  const waitingIds = turns.flatMap((turn) => turn.waiting ?? []).join(",");
+  useEffect(() => {
+    if (!waitingIds) return;
+    api
+      .approvals()
+      .then((items) => setCards(Object.fromEntries(items.map((item) => [item.id, item]))))
+      .catch((e) => {
+        if (e instanceof SignedOutError) onSignedOut();
+      });
+    onApprovalsChanged();
+  }, [waitingIds, onSignedOut, onApprovalsChanged]);
+
+  async function decideHere(item, approve) {
+    setError("");
+    try {
+      const decided = await (approve ? api.approve(item.id) : api.reject(item.id));
+      setCards((shown) => ({ ...shown, [decided.id]: decided }));
+      onApprovalsChanged();
+    } catch (e) {
       if (e instanceof SignedOutError) onSignedOut();
       else setError(e.message);
     }
@@ -264,10 +290,15 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
           </button>
           {turn.cards?.length > 0 && <Cards cards={turn.cards} />}
           {turn.waiting.length > 0 && (
-            <div className="reply-actions">
-              <button className="primary" onClick={onReview}>
-                Review in Approvals
-              </button>
+            <div className="in-chat-approvals">
+              {turn.waiting.map((id) =>
+                cards[id] ? <ApprovalCard key={id} item={cards[id]} onDecide={decideHere} /> : null
+              )}
+              {turn.waiting.some((id) => !cards[id]) && (
+                <button className="ghost-btn" onClick={onReview}>
+                  Review in Approvals
+                </button>
+              )}
             </div>
           )}
         </article>

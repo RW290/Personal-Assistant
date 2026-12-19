@@ -3,7 +3,7 @@ import { api, SignedOutError } from "./api.js";
 import ApprovalCard from "./ApprovalCard.jsx";
 import { LoadingState, ProgressBar, Spinner } from "./Loading.jsx";
 
-export default function Approvals({ onSignedOut }) {
+export default function Approvals({ onSignedOut, onChanged = () => {} }) {
   const [tab, setTab] = useState("pending"); // "pending" or "history"
   const [items, setItems] = useState(null); // null while loading
   const [refreshing, setRefreshing] = useState(false);
@@ -45,6 +45,7 @@ export default function Approvals({ onSignedOut }) {
       const decided = await (approve ? api.approve(item.id) : api.reject(item.id));
       // The card stays, now showing what happened, until the next refresh.
       setItems((current) => current.map((other) => (other.id === item.id ? decided : other)));
+      onChanged();
     } catch (e) {
       handleError(e);
     }

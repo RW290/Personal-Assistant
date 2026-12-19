@@ -26,6 +26,8 @@ def _https_address(name: str, default: str) -> str:
 ASSISTANT_TOKEN = _required("ASSISTANT_TOKEN")
 ANTHROPIC_API_KEY = _required("ANTHROPIC_KEY", "ANTHROPIC_API_KEY")
 ELEVENLABS_API_KEY = _required("ELEVENLABS_API_KEY")
+ELEVENLABS_VOICE_ID = os.environ.get("ELEVENLABS_VOICE_ID", "").strip()
+ELEVENLABS_TTS_MODEL = os.environ.get("ELEVENLABS_TTS_MODEL", "").strip() or "eleven_v4_turbo"
 
 AGENT_MODEL = "claude-haiku-5-5"
 REFLECTION_MODEL = "claude-opus-5-5"

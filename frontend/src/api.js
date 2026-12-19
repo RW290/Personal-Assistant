@@ -38,6 +38,20 @@ export const api = {
     form.append("file", recording, name);
     return request("/transcribe", { method: "POST", body: form });
   },
+  speak: async (text) => {
+    const response = await fetch("/speak", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (response.status === 401) throw new SignedOutError("Signed out");
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.detail ?? `Couldn't speak the reply (HTTP ${response.status})`);
+    }
+    return response.blob();
+  },
   memories: () => request("/api/memories"),
   pinMemory: (id, pinned) => post(`/api/memories/${id}/pin`, { pinned }),
   forgetMemory: (id) => post(`/api/memories/${id}/forget`),

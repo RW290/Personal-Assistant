@@ -4,16 +4,16 @@ import logging
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.core import progress
 from backend.core.agent import AgentError, run_agent
-from backend.core.config import ASSISTANT_TOKEN, VOICE_MODE
+from backend.core.config import ASSISTANT_TOKEN, ELEVENLABS_VOICE_ID, VOICE_MODE
 from backend.core.conversation import conversation
 from backend.core.replies import is_whats_new, read_out, replies
-from backend.services.speech import TranscriptionError, transcribe
+from backend.services.speech import SpeechError, TranscriptionError, speak, transcribe
 from backend.services.task_parser import (
     DEFAULT_TIMEZONE,
     TaskParseError,
@@ -149,6 +149,26 @@ def heard(file: UploadFile, allow_silence: bool = False) -> tuple[bytes, str]:
     if not transcript and not allow_silence:
         raise HTTPException(400, "I didn't hear anything.")
     return audio, transcript
+
+
+class Speak(BaseModel):
+    text: str
+
+
+@app.post("/speak")
+def speak_aloud(body: Speak):
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "There's nothing to say.")
+    if not ELEVENLABS_VOICE_ID:
+        raise HTTPException(503, "No voice is chosen yet. Set ELEVENLABS_VOICE_ID in the server's secrets.")
+    try:
+        audio = speak(text)
+    except SpeechError as e:
+        log.error("speech failed: %s", e)
+        raise HTTPException(502, "Couldn't speak the reply.")
+    log.info("speak: %d characters, %d bytes of audio", len(text), len(audio))  # sizes only
+    return Response(audio, media_type="audio/mpeg")
 
 
 @app.post("/transcribe")

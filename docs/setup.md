@@ -29,6 +29,7 @@ Copy `.env.example` to `.env`. Every variable has a one-line note there. The one
 |---|---|
 | `ANTHROPIC_KEY` | [console.anthropic.com](https://console.anthropic.com). Give the key its own workspace with a monthly spend limit. |
 | `ELEVENLABS_API_KEY` | [elevenlabs.io](https://elevenlabs.io), for speech to text. Opt out of training under Terms and Privacy. |
+| `ELEVENLABS_VOICE_ID` | Optional. The ID of any voice in your ElevenLabs library (pick one, or make your own with Voice Design). Read aloud and Talk mode speak in it. |
 | `ASSISTANT_TOKEN` | Make one: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. Your Shortcut sends it with every request. |
 
 `.env` is in `.gitignore`. Never commit it.

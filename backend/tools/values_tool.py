@@ -189,7 +189,6 @@ VALUES_CONSULT = {
     "definition": {
         "name": "values_consult",
         "description": CONSULT_DESCRIPTION,
-        "strict": True,
         "input_schema": anthropic.transform_schema(ConsultInput),
     },
     "input_model": ConsultInput,

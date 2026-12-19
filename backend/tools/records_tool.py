@@ -256,7 +256,6 @@ RECORDS_LIST = {
     "definition": {
         "name": "records_list",
         "description": LIST_DESCRIPTION,
-        "strict": True,
         "input_schema": anthropic.transform_schema(ListRecordsInput),
     },
     "input_model": ListRecordsInput,

@@ -94,7 +94,6 @@ CALENDAR_LIST_EVENTS = {
     "definition": {
         "name": NAME,
         "description": DESCRIPTION,
-        "strict": True,
         "input_schema": anthropic.transform_schema(ListEventsInput),
         "input_examples": INPUT_EXAMPLES,
     },

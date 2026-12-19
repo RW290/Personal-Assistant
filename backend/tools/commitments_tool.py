@@ -107,7 +107,6 @@ COMMITMENTS_FIND = {
     "definition": {
         "name": NAME,
         "description": DESCRIPTION,
-        "strict": True,
         "input_schema": anthropic.transform_schema(CommitmentsInput),
     },
     "input_model": CommitmentsInput,

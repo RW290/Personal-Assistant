@@ -9,7 +9,7 @@ from backend.core import agent
 from backend.core.action_log import ActionLog
 from backend.core.approvals import ApprovalQueue
 from backend.core.errors import ToolError
-from backend.tools import calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool, memory_tool, weather_tool
+from backend.tools import calendar_change_tool, calendar_tool, calendar_write_tool, gmail_tool, memory_tool, tasks_tool, weather_tool
 from tests import fake_calendar
 from tests.fake_model import FakeModel, answer, cut_off_tool_call, tool_call
 
@@ -70,6 +70,8 @@ class AnswersDirectly(unittest.TestCase):
                 gmail_tool.GMAIL_SEARCH["definition"],
                 memory_tool.MEMORY_UPDATE["definition"],
                 weather_tool.WEATHER_FORECAST["definition"],
+                tasks_tool.TASKS_LIST["definition"],
+                tasks_tool.TASKS_UPDATE["definition"],
             ],
         )
         self.assertEqual(sent["messages"], [{"role": "user", "content": "Hi"}])

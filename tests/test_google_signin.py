@@ -45,12 +45,13 @@ class TheSignInLink(unittest.TestCase):
 
 
 class TheAccounts(unittest.TestCase):
-    def test_work_gets_its_calendar_and_read_only_gmail(self):
+    def test_work_gets_its_calendar_read_only_gmail_and_to_do_lists(self):
         self.assertEqual(
             google_auth.ACCOUNTS["work"]["scopes"],
             [
                 "https://www.googleapis.com/auth/calendar.events.owned",
                 "https://www.googleapis.com/auth/gmail.readonly",
+                "https://www.googleapis.com/auth/tasks",
             ],
         )
 
@@ -156,7 +157,7 @@ class TheScript(unittest.TestCase):
         asked = {name: values[0] for name, values in parse_qs(urlparse(link).query).items()}
         self.assertEqual(asked["scope"], "https://www.googleapis.com/auth/gmail.readonly")
 
-    def test_the_work_account_asks_for_calendar_and_gmail(self):
+    def test_the_work_account_asks_for_calendar_gmail_and_tasks(self):
         google = FakeGoogle(
             token_reply=httpx.Response(200, json={"access_token": "made-up-access", "refresh_token": "made-up-refresh"})
         )
@@ -165,7 +166,11 @@ class TheScript(unittest.TestCase):
         asked = {name: values[0] for name, values in parse_qs(urlparse(link).query).items()}
         self.assertEqual(
             asked["scope"].split(),
-            ["https://www.googleapis.com/auth/calendar.events.owned", "https://www.googleapis.com/auth/gmail.readonly"],
+            [
+                "https://www.googleapis.com/auth/calendar.events.owned",
+                "https://www.googleapis.com/auth/gmail.readonly",
+                "https://www.googleapis.com/auth/tasks",
+            ],
         )
 
     def test_a_box_left_unticked_is_an_error_and_no_token_is_printed(self):

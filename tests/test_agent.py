@@ -28,9 +28,12 @@ DINNER_CALL = {
     "start_time": "19:00:00",
     "duration_minutes": 120,
     "time_zone": None,
+    # The made-up calendar already has this dinner, so the clash check would stop it; these tests are about the
+    # queue, so the clash counts as confirmed (tests/test_calendar_checks.py covers the check itself).
+    "user_confirmed": True,
     "reason": "The user asked to add dinner with Alex on Friday at 7.",
 }
-DINNER_SUMMARY = "Add “Dinner with Alex Moreau” to your calendar on Fri, Mar 6, 7:00 PM to 9:00 PM (America/New_York)"
+DINNER_SUMMARY = "Add “Dinner with Alex Moreau” to your calendar on Fri, Mar 6, 7:00 PM to 9:00 PM (America/New_York), overlapping “Dinner with Alex Moreau”"
 
 
 def run(
@@ -510,6 +513,7 @@ class AWriteWaitsForApproval(unittest.TestCase):
                 "start": "2026-03-06T19:00:00-05:00",
                 "end": "2026-03-06T21:00:00-05:00",
                 "time_zone": "America/New_York",
+                "overlaps": ["Dinner with Alex Moreau"],
             },
         )
         self.assertEqual(item.request, "Add dinner with Alex on Friday at 7")

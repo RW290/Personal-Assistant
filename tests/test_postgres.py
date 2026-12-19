@@ -332,7 +332,7 @@ class LangGraphOnPostgres(unittest.TestCase):
         tz = ZoneInfo("America/New_York")
         now = dt.datetime(2026, 3, 4, 14, 30, tzinfo=tz)
         dinner = {"title": "Dinner with Sam", "date": "2026-03-06", "start_time": "19:00", "duration_minutes": 90,
-                  "time_zone": None, "reason": "Asked."}
+                  "time_zone": None, "user_confirmed": True, "reason": "Asked."}
         with graph.postgres_checkpointer(URL) as saver:
             saver.setup()
             paused = graph.run_agent("Add dinner", tz, client=FakeModel([tool_call("calendar_add_event", dinner)]),

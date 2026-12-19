@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.core.errors import ToolError
 from backend.services.task_parser import get_timezone
-from backend.tools import calendar_tool
+from backend.tools import calendar_checks, calendar_tool
 
 NAME = "calendar_add_event"
 MAX_MINUTES = 24 * 60
@@ -29,6 +29,10 @@ for the time. Otherwise give null, and the user's own time zone is used.
 If the user didn't give a day or a start time, don't guess: ask them one short question \
 instead of calling this tool. Call it once for each event.
 
+Before proposing, the tool checks the calendar: if the new event overlaps one already there, \
+starts between midnight and 6 am, or lasts over 8 hours, it proposes nothing and tells you \
+what to ask the user. Ask, and call it again with user_confirmed true only after they confirm.
+
 It can't add all-day events, repeating events, guests, a location or notes, and it adds to \
 the user's main calendar only. Once you call it the request is over, and the user is told \
 what is waiting for their approval."""
@@ -44,6 +48,7 @@ class AddEventInput(BaseModel):
     time_zone: str | None = Field(
         description="An IANA time zone name, only when the user named a zone or a place for the time. Otherwise null."
     )
+    user_confirmed: bool = Field(default=False, description=calendar_checks.CONFIRMED)
     reason: str = Field(description="One short sentence on why this call is needed.")
 
     @model_validator(mode="after")
@@ -64,6 +69,7 @@ INPUT_EXAMPLES = [
         "start_time": "19:00:00",
         "duration_minutes": 60,
         "time_zone": None,
+        "user_confirmed": False,
         "reason": "The user asked to put dinner with Alex on their calendar on Friday at 7.",
     },
     {
@@ -72,6 +78,7 @@ INPUT_EXAMPLES = [
         "start_time": "15:00:00",
         "duration_minutes": 30,
         "time_zone": "America/Los_Angeles",
+        "user_confirmed": False,
         "reason": "The user asked for a half-hour call on Tuesday at 3 pm Pacific.",
     },
 ]
@@ -99,7 +106,9 @@ def prepare(arguments: AddEventInput, local_tz: ZoneInfo, now: dt.datetime) -> d
         )
     # Through UTC, so an event that crosses a daylight saving change still lasts as long as asked.
     end = (start.astimezone(dt.timezone.utc) + dt.timedelta(minutes=arguments.duration_minutes)).astimezone(zone)
-    return {"title": arguments.title.strip(), "start": start.isoformat(), "end": end.isoformat(), "time_zone": zone.key}
+    clashes = calendar_checks.check(start, end, local_tz, now, arguments.user_confirmed)
+    return {"title": arguments.title.strip(), "start": start.isoformat(), "end": end.isoformat(), "time_zone": zone.key,
+            "overlaps": [clash["title"] for clash in clashes]}
 
 
 def clock(moment: dt.datetime) -> str:
@@ -113,7 +122,8 @@ def span(start: str, end: str) -> str:
 
 
 def summarize(event: dict) -> str:
-    return f"Add “{event['title']}” to your calendar on {span(event['start'], event['end'])} ({event['time_zone']})"
+    clashes = "".join(f", overlapping “{title}”" for title in event.get("overlaps", []))
+    return f"Add “{event['title']}” to your calendar on {span(event['start'], event['end'])} ({event['time_zone']}){clashes}"
 
 
 def add_event(event: dict) -> str:

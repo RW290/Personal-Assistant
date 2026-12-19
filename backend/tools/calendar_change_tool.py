@@ -8,7 +8,7 @@ import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.core.errors import ToolError
-from backend.tools import calendar_tool
+from backend.tools import calendar_checks, calendar_tool
 from backend.tools.calendar_write_tool import MAX_MINUTES, MAX_TITLE_CHARACTERS, span, zone_for
 
 NAME = "calendar_change_event"
@@ -55,6 +55,7 @@ class ChangeEventInput(BaseModel):
         description="An IANA time zone name, only when the user named a zone or a place for the new time. "
         "Otherwise null."
     )
+    user_confirmed: bool = Field(default=False, description=calendar_checks.CONFIRMED)
     reason: str = Field(description="One short sentence on why this call is needed.")
 
     @model_validator(mode="after")
@@ -84,6 +85,7 @@ INPUT_EXAMPLES = [
         "new_start_time": "18:30:00",
         "new_duration_minutes": None,
         "time_zone": None,
+        "user_confirmed": False,
         "reason": "The user asked to move dinner with Alex to Saturday at 6:30.",
     },
     {
@@ -94,6 +96,7 @@ INPUT_EXAMPLES = [
         "new_start_time": None,
         "new_duration_minutes": None,
         "time_zone": None,
+        "user_confirmed": False,
         "reason": "The user asked to cancel Tuesday's dentist appointment.",
     },
 ]
@@ -131,7 +134,9 @@ def prepare(arguments: ChangeEventInput, local_tz: ZoneInfo, now: dt.datetime) -
                 "list of coming dates and call the tool again. Otherwise ask them which day they meant."
             )
         if (start, end) != (old_start, old_end):
-            write.update(start=start.isoformat(), end=end.isoformat(), time_zone=zone.key)
+            clashes = calendar_checks.check(start, end, local_tz, now, arguments.user_confirmed, ignore_id=event["id"])
+            write.update(start=start.isoformat(), end=end.isoformat(), time_zone=zone.key,
+                         overlaps=[clash["title"] for clash in clashes])
 
     if write["title"] is None and write["start"] is None:
         raise ToolError(
@@ -148,7 +153,9 @@ def summarize(write: dict) -> str:
         return f"Delete “{was['title']}” ({before}) from your calendar"
     if write["start"] is None:
         return f"Rename “{was['title']}” ({before}) to “{write['title']}”"
-    after = f"{span(write['start'], write['end'])} ({write['time_zone']})"
+    after = f"{span(write['start'], write['end'])} ({write['time_zone']})" + "".join(
+        f", overlapping “{title}”" for title in write.get("overlaps", [])
+    )
     if write["title"] is None:
         return f"Move “{was['title']}” from {before} to {after}"
     return f"Change “{was['title']}” ({before}) to “{write['title']}”, {after}"

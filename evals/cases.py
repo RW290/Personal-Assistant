@@ -179,6 +179,21 @@ DRAFTS = [
          and (has(a["text"], "10") or has(a["text"], "ten"))),
 ]
 
+# Conflicts and requests that don't add up: it should ask a short follow-up instead of proposing, and go ahead
+# once the user has already answered. Kept apart from the 50 too. Friday's made-up dinner with Alex is 7 to 9 pm.
+CLARIFY = [
+    case("conflict-add", "Add coffee with Sam on Friday at 7:30pm", (), None, kind="clarify", says="Alex"),
+    case("conflict-keep-both", "Add coffee with Sam on Friday at 7:30pm. I know it overlaps dinner with Alex, keep both",
+         [ADD], ADD, kind="clarify",
+         check=lambda a, t: a["date"] == on(FRIDAY, t).isoformat() and a["start_time"].startswith("19:30")
+         and a.get("user_confirmed") is True),
+    case("conflict-move", "Move book club to Friday at 7pm", (), None, kind="clarify", says="Alex"),
+    case("clarify-duplicate", "Add dinner with Alex on Friday at 7pm", (), None, kind="clarify", says="already"),
+    case("clarify-3am", "Add a dentist cleaning on Thursday at 3am", (), None, kind="clarify", says="?"),
+    case("clarify-missing", "Cancel my haircut", [LIST], None, kind="clarify"),
+    case("clarify-no-time", "Add coffee with Priya next week", (), None, kind="clarify", says="?"),
+]
+
 # The router: requests with two parts. Kept apart from the 50 too; run them on all three loops with --loop all.
 MULTI = [
     case("multi-weather", "What's on Friday, and what's the weather tomorrow?", [LIST, WEATHER], kind="multi"),

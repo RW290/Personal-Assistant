@@ -69,7 +69,8 @@ class TheAddToolDefinition(unittest.TestCase):
         self.assertIs(self.definition["strict"], True)
         self.assertIs(schema["additionalProperties"], False)
         self.assertEqual(sorted(schema["required"]), self.FIELDS)
-        self.assertEqual(sorted(schema["properties"]), self.FIELDS)
+        # user_confirmed is the one optional field: false unless the user already answered a clash question.
+        self.assertEqual(sorted(schema["properties"]), sorted(self.FIELDS + ["user_confirmed"]))
         self.assertEqual(schema["properties"]["date"]["format"], "date")
         self.assertEqual(schema["properties"]["start_time"]["format"], "time")
         text = json.dumps(schema)

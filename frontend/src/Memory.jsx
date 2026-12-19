@@ -243,11 +243,161 @@ function Reflect({ entries, vault, onChanged, onError }) {
   );
 }
 
+const LAYERS = [
+  ["core", "Core values", "Non-negotiables."],
+  ["principle", "Principles", "Guides for an area of life that follow from them."],
+  ["situational", "Situational notes", "Exceptions in specific cases, and why."],
+];
+
+function ValueRow({ entry, history, onChanged, onError }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(entry.text || "");
+  const [example, setExample] = useState(entry.example || "");
+  const [busy, setBusy] = useState(false);
+
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await api.changeValue(entry.id, { text, example });
+      setEditing(false);
+      onChanged();
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (editing) {
+    return (
+      <form className="card ask" onSubmit={save}>
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+        <input value={example} onChange={(e) => setExample(e.target.value)} placeholder="An example (optional)" />
+        <div className="ask-actions">
+          <button type="button" className="secondary" onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+          <button className="primary" disabled={busy || !text.trim()}>
+            Save new version
+          </button>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <div className="card people">
+      <div className="person-row note">
+        <span>
+          <strong>{entry.text}</strong>
+          {entry.example && <span className="relation"> · e.g. {entry.example}</span>}
+          <span className="relation">
+            {" "}· {new Date(entry.time).toLocaleDateString()}
+            {history > 0 && ` · ${history} older ${history === 1 ? "version" : "versions"} kept`}
+          </span>
+        </span>
+        <span className="row-actions">
+          <button className="secondary small" onClick={() => setEditing(true)}>
+            Change
+          </button>
+          <ForgetButton onForget={() => api.forgetValue(entry.id)} onChanged={onChanged} onError={onError} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Values({ entries, vault, onChanged, onError }) {
+  const [layer, setLayer] = useState("core");
+  const [text, setText] = useState("");
+  const [example, setExample] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!entries || !vault) return null;
+  const current = entries.filter((entry) => entry.retired === null);
+  const locked = current.filter((entry) => entry.text === null).length;
+  const older = (entry) => {
+    let count = 0;
+    let at = entries.find((each) => each.id === entry.replaces);
+    while (at && count < 50) {
+      count += 1;
+      at = entries.find((each) => each.id === at.replaces);
+    }
+    return count;
+  };
+
+  async function add(event) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await api.addValue({ layer, text, example });
+      setText("");
+      setExample("");
+      onChanged();
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <h2 className="section-title">Values</h2>
+      {!vault.set_up ? (
+        <div className="card empty-card">
+          <p>Set up the Face ID lock above first: values are kept only encrypted.</p>
+        </div>
+      ) : (
+        <form className="card ask" onSubmit={add}>
+          <p className="muted">
+            How you make decisions, in your own words. Ask "help me decide…" and it reasons with these. Only you write
+            them; a change keeps the old version.
+          </p>
+          <select value={layer} onChange={(e) => setLayer(e.target.value)}>
+            {LAYERS.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="In your words…" />
+          <input value={example} onChange={(e) => setExample(e.target.value)} placeholder="An example (optional)" />
+          <div className="ask-actions">
+            <button className="primary" disabled={busy || !text.trim()}>
+              Add
+            </button>
+          </div>
+        </form>
+      )}
+      {LAYERS.map(([id, name, about]) => {
+        const shown = current.filter((entry) => entry.layer === id && entry.text !== null);
+        if (!shown.length) return null;
+        return (
+          <div key={id}>
+            <p className="muted">
+              <strong>{name}</strong> · {about}
+            </p>
+            {shown.map((entry) => (
+              <ValueRow key={entry.id} entry={entry} history={older(entry)} onChanged={onChanged} onError={onError} />
+            ))}
+          </div>
+        );
+      })}
+      {locked > 0 && (
+        <p className="muted">
+          {locked} {locked === 1 ? "entry" : "entries"}, locked
+        </p>
+      )}
+    </>
+  );
+}
+
 export default function Memory({ onSignedOut }) {
   const [items, setItems] = useState(null); // null while loading
   const [people, setPeople] = useState(null);
   const [vault, setVault] = useState(null);
   const [entries, setEntries] = useState(null);
+  const [kept, setKept] = useState(null);
   const [showGraph, setShowGraph] = useState(false);
   const [error, setError] = useState("");
 
@@ -262,14 +412,16 @@ export default function Memory({ onSignedOut }) {
   const load = useCallback(async () => {
     setError("");
     try {
-      const [memories, known, lock, kept] = await Promise.all([
+      const [memories, known, lock, written, principles] = await Promise.all([
         api.memories(),
         api.people(),
         api.vault(),
         api.reflections(),
+        api.values(),
       ]);
       setItems(memories);
-      setEntries(kept);
+      setEntries(written);
+      setKept(principles);
       setPeople(known);
       setVault(lock);
     } catch (e) {
@@ -304,6 +456,7 @@ export default function Memory({ onSignedOut }) {
       )}
       <People data={people} vault={vault} onChanged={load} onError={onError} />
       <Reflect entries={entries} vault={vault} onChanged={load} onError={onError} />
+      <Values entries={kept} vault={vault} onChanged={load} onError={onError} />
       <h2 className="section-title">About you</h2>
       {items?.length === 0 && (
         <div className="card empty-card">

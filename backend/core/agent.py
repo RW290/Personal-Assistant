@@ -18,7 +18,7 @@ from backend.core import safety
 from backend.core.review import MAX_REVISIONS, review_draft
 from backend.tools import (
     calendar_change_tool, calendar_tool, calendar_write_tool, commitments_tool, gmail_draft_tool, gmail_tool,
-    memory_tool, messages_draft_tool, people_tool, records_tool, tasks_tool, weather_tool, web_search_tool,
+    memory_tool, messages_draft_tool, people_tool, records_tool, tasks_tool, values_tool, weather_tool, web_search_tool,
 )
 
 MAX_ROUNDS = 5
@@ -49,6 +49,8 @@ TOOLS = [
     tasks_tool.TASKS_UPDATE,
     records_tool.RECORDS_LIST,
     records_tool.RECORDS_UPDATE,
+    values_tool.VALUES_CONSULT,
+    values_tool.VALUES_SUGGEST,
 ]
 TOOLS_BY_NAME = {tool["definition"]["name"]: tool for tool in TOOLS}
 TOOL_DEFINITIONS = (
@@ -77,7 +79,9 @@ tell you who someone is to them or how two people connect, propose it with the p
 tool, which waits for their tap the same way. Their own lists (quotes, gift ideas, places \
 to travel, shipping addresses) and who owes whom money are read with records_list and changed \
 with records_update, which waits for their tap too; for any money question, answer from the \
-totals it returns and never add amounts up yourself. You can \
+totals it returns and never add amounts up yourself. When they ask for help with a decision, \
+read their own written values with values_consult and reason with them; only when they ask \
+to write a value down, propose its wording with values_suggest, which waits for their tap. You can \
 read the weather where they are with the weather_forecast tool. You can read their to-do \
 lists with the tasks_list tool, and propose adding a to-do, changing one or checking one off \
 with the tasks_update tool; that waits for their tap too, so never say a to-do was added, \

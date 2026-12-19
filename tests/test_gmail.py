@@ -260,7 +260,7 @@ class ThroughTheAgentLoop(unittest.TestCase):
         self.assertEqual([name for name in names if "send" in name or "forward" in name], [])
         self.assertEqual(
             [tool["definition"]["name"] for tool in agent.TOOLS if tool["is_write"]],
-            ["calendar_add_event", "calendar_change_event", "gmail_draft", "messages_draft", "memory_update", "people_update", "tasks_update", "records_update"],
+            ["calendar_add_event", "calendar_change_event", "gmail_draft", "messages_draft", "memory_update", "people_update", "tasks_update", "records_update", "values_suggest"],
         )
 
     def test_an_email_that_is_too_old_goes_back_as_an_error_with_none_of_its_text(self):

@@ -62,12 +62,14 @@ class WebSearch(unittest.TestCase):
     def test_turned_on_it_adds_the_server_tool_and_says_so_in_the_prompt(self):
         with mock.patch.dict(os.environ, {"WEB_SEARCH": "on"}):
             from backend.core import config
+            before = dict(vars(agent))
             importlib.reload(config)
             on = importlib.reload(agent)
             self.assertEqual(on.TOOL_DEFINITIONS[-1], {"type": "web_search_20260318", "name": "web_search", "max_uses": 3})
             self.assertTrue(on.SYSTEM_PROMPT.endswith(web_search_tool.PROMPT))
         importlib.reload(config)
-        importlib.reload(agent)
+        vars(agent).clear()
+        vars(agent).update(before)
 
     def test_a_search_and_its_cited_answer_come_back_as_one_answer(self):
         model = FakeModel([reply([

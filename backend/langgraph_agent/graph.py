@@ -63,8 +63,8 @@ def build(client, local_tz: ZoneInfo, now: dt.datetime, location=None, checkpoin
             "paused": response.stop_reason == "pause_turn",
             "container": getattr(getattr(response, "container", None), "id", None) or state.get("container"),
             "tool_calls": state.get("tool_calls", []) + [
-                {"tool": "web_search", "arguments": {"query": search["query"]}, "ok": search["error"] is None}
-                for search in web_search_tool.searches(response.content)
+                {"tool": call["tool"], "arguments": call["arguments"], "ok": call["error"] is None}
+                for call in web_search_tool.server_calls(response.content)
             ],
         }
         if update["paused"]:

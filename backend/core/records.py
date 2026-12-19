@@ -9,7 +9,7 @@ import threading
 from backend.core import db
 from backend.core.config import DATABASE_URL
 
-KINDS = ("quote", "gift_idea", "travel", "address")
+KINDS = ("quote", "gift_idea", "travel", "address", "page")
 MAX_ITEMS = 1000
 MAX_DEBTS = 1000
 
@@ -39,8 +39,8 @@ class Records:
         self.debts = {}
         self.lock = threading.Lock()
 
-    def add_item(self, kind: str, text: str, person_id: str) -> dict:
-        item = {"id": new_id(), "kind": kind, "text": text, "person_id": person_id or None, "time": now_utc()}
+    def add_item(self, kind: str, text: str, person_id: str, url: str = "") -> dict:
+        item = {"id": new_id(), "kind": kind, "text": text, "person_id": person_id or None, "url": url, "time": now_utc()}
         with self.lock:
             self.items[item["id"]] = item
         return item
@@ -97,10 +97,10 @@ class PostgresRecords:
         with db.connect(self.url) as connection:
             return connection.execute(sql, values)
 
-    def add_item(self, kind: str, text: str, person_id: str) -> dict:
-        item = {"id": new_id(), "kind": kind, "text": text, "person_id": person_id or None, "time": now_utc()}
-        self.run("INSERT INTO items (id, kind, text, person_id, time) "
-                 "VALUES (%(id)s, %(kind)s, %(text)s, %(person_id)s, %(time)s)", item)
+    def add_item(self, kind: str, text: str, person_id: str, url: str = "") -> dict:
+        item = {"id": new_id(), "kind": kind, "text": text, "person_id": person_id or None, "url": url, "time": now_utc()}
+        self.run("INSERT INTO items (id, kind, text, person_id, url, time) "
+                 "VALUES (%(id)s, %(kind)s, %(text)s, %(person_id)s, %(url)s, %(time)s)", item)
         return item
 
     def list_items(self) -> list[dict]:

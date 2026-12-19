@@ -138,6 +138,7 @@ GMAIL_DRAFT = {
     "summarize": summarize,
     "run": ready,
     "kind": lambda write: "draft",
+    "review": lambda write: {key: write[key] for key in ("to", "subject", "body")},
     "is_write": True,
     "label": "Draft an email",
     "service": gmail_tool.SERVICE,

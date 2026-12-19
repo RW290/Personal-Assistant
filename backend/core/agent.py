@@ -14,6 +14,7 @@ from backend.core.config import AGENT_MODEL, ANTHROPIC_API_KEY
 from backend.core.errors import ToolError
 from backend.core import people as people_memory
 from backend.core.recall import relevant
+from backend.core.review import MAX_REVISIONS, review_draft
 from backend.tools import (
     calendar_change_tool, calendar_tool, calendar_write_tool, gmail_draft_tool, gmail_tool, memory_tool,
     messages_draft_tool, people_tool, tasks_tool, weather_tool,
@@ -226,6 +227,7 @@ PLAIN_PROBLEMS = {
     "unknown_tool": "It tried something it has no tool for, and was told so.",
     "bad_arguments": "It filled in the details wrongly, and was told how to fix them.",
     "tool_crash": "It failed in a way nobody planned for.",
+    "needs_revision": "Its own review sent the draft back to fix, and it tried again.",
 }
 
 
@@ -336,6 +338,7 @@ def run_agent(
     messages.append({"role": "user", "content": request})
     tool_calls = []
     cards = []
+    revisions = 0
 
     for round_number in range(1, MAX_ROUNDS + 1):
         on_step("Thinking" if round_number == 1 else "Putting the answer together")
@@ -365,6 +368,17 @@ def run_agent(
             on_step(TOOLS_BY_NAME.get(call.name, {}).get("doing", "Working on it"))
             started = time.monotonic()
             problem, content, write = run_tool(call, local_tz, now, location)
+            review = TOOLS_BY_NAME.get(call.name, {}).get("review")
+            if write is not None and review and revisions < MAX_REVISIONS:
+                on_step("Checking the draft")
+                fixes = review_draft(client, request, review(write))
+                if fixes:
+                    revisions += 1
+                    problem, write = "needs_revision", None
+                    content = (
+                        "Before this goes to the user, a review found: " + " ".join(fixes)
+                        + f" Fix the draft and call {call.name} again."
+                    )
             duration_ms = round((time.monotonic() - started) * 1000)
             reason = str(call.input.get("reason", ""))
             sensitive = TOOLS_BY_NAME.get(call.name, {}).get("sensitive", lambda arguments: False)(call.input)

@@ -15,6 +15,7 @@ from backend.core.approvals import AlreadyDecided, Approval, NotFound, Status, a
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import conversation
 from backend.core.memory import MAX_PINNED, memory
+from backend.core import push
 from backend.core import reflections as reflecting
 from backend.core.people import people
 from backend.core.replies import replies
@@ -311,6 +312,42 @@ def forget_reflection(reflection_id: str) -> dict:
     if not reflecting.reflections.delete(reflection_id):
         raise HTTPException(404, "No such reflection.")
     return {"forgotten": reflection_id}
+
+
+class PushKeys(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class PushSubscription(BaseModel):
+    endpoint: str
+    keys: PushKeys
+
+
+class PushEndpoint(BaseModel):
+    endpoint: str
+
+
+@router.get("/push/key")
+def push_key() -> dict:
+    return {"key": push.VAPID_PUBLIC_KEY if push.is_set_up() else None}
+
+
+@router.post("/push/subscribe")
+def push_subscribe(body: PushSubscription) -> dict:
+    if not push.is_set_up():
+        raise HTTPException(503, "Notifications aren't set up on the server yet: VAPID keys are missing.")
+    if not push.is_push_service(body.endpoint):
+        raise HTTPException(400, "That isn't a browser's push service.")
+    push.subscriptions.add(body.endpoint, body.keys.p256dh, body.keys.auth)
+    sent = push.notify("\u2713 Notifications are on", "Answers to the Action button will show up here.", "/app/?screen=ask")
+    return {"on": True, "sent": sent}
+
+
+@router.post("/push/unsubscribe")
+def push_unsubscribe(body: PushEndpoint) -> dict:
+    push.subscriptions.remove(body.endpoint)
+    return {"on": False}
 
 
 @router.post("/approvals/{approval_id}/approve")

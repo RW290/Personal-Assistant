@@ -14,7 +14,7 @@ Personal Assistant 101 is a personal project. I build it for myself and I'm its 
 ## How it's handled
 
 - It's used only to answer my own requests and to suggest changes I approve. It isn't sold, used for ads, or shared with anyone.
-- The app's data lives in its own private database. The parts of my Google data a request needs are sent to Anthropic's Claude API to answer it, and nowhere else. Anthropic's terms don't allow it to train models on that data.
+- The app's data lives in its own private database. The parts of my Google data a request needs are sent to Anthropic's Claude API to answer it, and nowhere else, except that the answer to a spoken request can come back as a notification on my own phone. That notification goes through the push service of my phone's browser (Apple's, on an iPhone), encrypted so only my phone can read it. Anthropic's terms don't allow it to train models on that data.
 - Server logs hold no content. The app's own log of what I asked and what it did, and its notes on what happened to changes I approved, are deleted after 7 days. My last few requests and its answers are kept for about 10 minutes after the last one, so a follow-up question makes sense.
 - I can delete what it saves, and remove its access to my Google account at any time at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 

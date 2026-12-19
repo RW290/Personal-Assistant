@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.core import progress
+from backend.core import progress, push
 from backend.core.agent import AgentError, run_agent
 from backend.core.config import ASSISTANT_TOKEN, ELEVENLABS_VOICE_ID, VOICE_MODE
 from backend.core.conversation import conversation
@@ -129,6 +129,19 @@ def reply(request: Request, asked: str, result: dict) -> dict:
     }
 
 
+def from_shortcut(request: Request) -> bool:
+    token = request.headers.get("x-assistant-token", "")
+    return bool(token) and hmac.compare_digest(token.encode(), ASSISTANT_TOKEN.encode())
+
+
+def pushed(request: Request, body: dict) -> dict:
+    """An Action button answer also goes to the web app as a notification, so tapping it opens the app."""
+    if not from_shortcut(request):
+        return body
+    screen = "approvals" if body.get("waiting") else "ask"
+    return {**body, "pushed": push.notify(body["title"], body["message"], f"/app/?screen={screen}")}
+
+
 def whats_new() -> dict:
     unheard = replies.take_unheard()
     log.info("replies: %d read out", len(unheard))  # the count only
@@ -193,7 +206,7 @@ def voice(
     audio, transcript = heard(file, allow_silence=True)
     # The Action button with no speech, or "what's new?", reads the replies queue without asking Claude.
     if not transcript or is_whats_new(transcript):
-        return {**whats_new(), "transcript": transcript}
+        return pushed(request, {**whats_new(), "transcript": transcript})
 
     if VOICE_MODE == "agent":
         earlier = conversation.list()
@@ -206,7 +219,7 @@ def voice(
             "voice: %d bytes of audio, %d characters, %d earlier turns, %d rounds, %d tool calls",
             len(audio), len(transcript), len(earlier), result["rounds"], len(result["tool_calls"]),
         )
-        return {**reply(request, transcript, result), "transcript": transcript}
+        return pushed(request, {**reply(request, transcript, result), "transcript": transcript})
 
     try:
         task = finish_task(parse_task(transcript, local_tz), local_tz)
@@ -216,14 +229,14 @@ def voice(
 
     # Sizes and kinds only, never content: I can't view or delete what sits in Replit's logs.
     log.info("voice: %d bytes of audio, %d characters, kind=%s", len(audio), len(transcript), task["kind"])
-    return {
+    return pushed(request, {
         "ok": True,
         "title": "\u2713 Received",
         "message": describe_task(task, local_tz),
         "app_url": None,  # Milestone 1: a link to the approval this request created
         "transcript": transcript,
         "task": task,
-    }
+    })
 
 
 class Ask(BaseModel):
@@ -251,7 +264,7 @@ def ask(request: Request, body: Ask):
         raise HTTPException(413, "That request is too long.")
 
     if is_whats_new(text):
-        return whats_new()
+        return pushed(request, whats_new())
 
     progress_id = body.progress_id if body.progress_id and progress.PROGRESS_ID.fullmatch(body.progress_id) else None
     earlier = conversation.list()
@@ -271,7 +284,7 @@ def ask(request: Request, body: Ask):
         "ask: %d characters in, %d out, %d earlier turns, %d rounds, %d tool calls",
         len(text), len(result["answer"]), len(earlier), result["rounds"], len(result["tool_calls"]),
     )
-    return reply(request, text, result)
+    return pushed(request, reply(request, text, result))
 
 
 app.include_router(web_router)

@@ -1209,10 +1209,32 @@ button.small {
 }
 
 .menu-sheet .menu-signout {
-  margin-top: 6px;
   border-top: 1px solid var(--line);
   border-radius: 0 0 var(--radius-md) var(--radius-md);
   color: var(--muted);
+}
+
+.menu-sheet .menu-notify {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--muted);
+}
+
+.menu-sheet .menu-notify.on {
+  color: var(--ok);
+}
+
+.menu-sheet .menu-notify:disabled {
+  opacity: 0.7;
+  cursor: default;
+  background: transparent;
+}
+
+.menu-problem {
+  margin: 2px 12px 6px;
+  font-size: 13px;
+  color: var(--danger);
 }
 
 /* Approval cards inside the chat */

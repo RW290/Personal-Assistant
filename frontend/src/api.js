@@ -25,6 +25,9 @@ export const api = {
   approve: (id) => post(`/api/approvals/${id}/approve`),
   reject: (id) => post(`/api/approvals/${id}/reject`),
   actions: () => request("/api/actions"),
+  pushKey: () => request("/api/push/key"),
+  pushSubscribe: (subscription) => post("/api/push/subscribe", subscription),
+  pushUnsubscribe: (endpoint) => post("/api/push/unsubscribe", { endpoint }),
   ask: (text, place, progressId) =>
     post("/ask", {
       text,

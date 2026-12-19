@@ -20,9 +20,9 @@ from backend.langgraph_agent import graph as single
 MAX_STEPS = 4
 
 WORKERS = {
-    "calendar": ["calendar_list_events", "calendar_add_event", "calendar_change_event", "weather_forecast"],
+    "calendar": ["calendar_list_events", "calendar_add_event", "calendar_change_event", "weather_forecast", "values_consult"],
     "email": ["gmail_search", "gmail_draft", "messages_draft", "commitments_find"],
-    "memory": ["memory_update", "people_update", "records_list", "records_update", "values_consult", "values_suggest"],
+    "memory": ["memory_update", "people_update", "records_list", "records_update", "values_consult", "values_suggest", "decisions_log"],
     "todos": ["tasks_list", "tasks_update"],
 }
 

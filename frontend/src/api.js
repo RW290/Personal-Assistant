@@ -84,6 +84,9 @@ export const api = {
   addValue: (body) => post("/api/values", body),
   changeValue: (id, body) => post(`/api/values/${id}/change`, body),
   forgetValue: (id) => post(`/api/values/${id}/forget`),
+  decisions: () => request("/api/decisions"),
+  addDecision: (body) => post("/api/decisions", body),
+  forgetDecision: (id) => post(`/api/decisions/${id}/forget`),
   conversation: () => request("/api/conversation"),
   newConversation: () => post("/api/conversation/clear"),
 };

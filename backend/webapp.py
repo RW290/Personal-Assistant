@@ -21,6 +21,7 @@ from backend.core import talk
 from backend.core import reflections as reflecting
 from backend.core.people import people
 from backend.core.replies import replies
+from backend.core.decisions import MAX_DECISIONS, MAX_TEXT as MAX_DECISION_TEXT, decisions
 from backend.core.values import LAYERS, MAX_TEXT as MAX_VALUE_TEXT, MAX_VALUES, values
 from backend.services.task_parser import DEFAULT_TIMEZONE, get_timezone
 from backend.core.vault import MINUTES_ALLOWED, VaultError, new_salt, unb64, vault
@@ -415,6 +416,50 @@ def forget_value(value_id: str) -> dict:
     if not values.forget(value_id):
         raise HTTPException(404, "No such value.")
     return {"forgotten": value_id}
+
+
+class DecisionEntry(BaseModel):
+    situation: str
+    chose: str
+    why: str = ""
+    value_ids: list[str] = []
+    source: str = "app"
+
+
+@router.get("/decisions")
+def list_decisions() -> list[dict]:
+    """Newest first. Locked: the words come back as null, like values."""
+    return [
+        {"id": item["id"], "situation": vault.read(item["situation"]), "chose": vault.read(item["chose"]),
+         "why": vault.read(item["why"]) if item["why"] else "", "value_ids": item["value_ids"],
+         "source": item["source"], "time": item["time"].isoformat()}
+        for item in reversed(decisions.list())
+    ]
+
+
+@router.post("/decisions")
+def add_decision(body: DecisionEntry) -> dict:
+    situation, chose, why = (" ".join(text.split()) for text in (body.situation, body.chose, body.why))
+    if not situation or not chose:
+        raise HTTPException(400, "Write what you faced and what you chose.")
+    if max(len(situation), len(chose), len(why)) > MAX_DECISION_TEXT:
+        raise HTTPException(413, f"Keep each part to {MAX_DECISION_TEXT} characters.")
+    if not vault.can_seal():
+        raise HTTPException(409, "Set up the Face ID lock first: decisions are kept only encrypted.")
+    if len(decisions.list()) >= MAX_DECISIONS:
+        raise HTTPException(409, f"The log keeps {MAX_DECISIONS} decisions. Forget some first.")
+    known = {item["id"] for item in values.current()}
+    source = body.source if body.source in {"app", "scenario"} else "app"
+    item = decisions.add(vault.seal(situation), vault.seal(chose), vault.seal(why) if why else "",
+                         [value_id for value_id in body.value_ids if value_id in known], source)
+    return {"id": item["id"]}
+
+
+@router.post("/decisions/{decision_id}/forget")
+def forget_decision(decision_id: str) -> dict:
+    if not decisions.forget(decision_id):
+        raise HTTPException(404, "No such decision.")
+    return {"forgotten": decision_id}
 
 
 class PushKeys(BaseModel):

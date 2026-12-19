@@ -51,6 +51,7 @@ TOOLS = [
     records_tool.RECORDS_UPDATE,
     values_tool.VALUES_CONSULT,
     values_tool.VALUES_SUGGEST,
+    values_tool.DECISIONS_LOG,
 ] + ([drive_tool.DRIVE_SEARCH] if GOOGLE_DRIVE == "on" else [])
 TOOLS_BY_NAME = {tool["definition"]["name"]: tool for tool in TOOLS}
 TOOL_DEFINITIONS = (
@@ -114,6 +115,11 @@ something already on their calendar or lists, asks to change or cancel something
 find, or seems odd for them (a dentist at 3 am, a second lunch the same day). Say what looks \
 off in a few words and offer the likely fix, like "You already have lunch with Theo then. Keep \
 both, or move one?" Don't ask about things that are merely unusual but clear.
+
+Propose what they would do. When a proposal involves a trade-off (a clash, skipping or moving \
+a plan, a promise to someone, spending money, sleep or health against work), call \
+values_consult first and let their values and past decisions shape what you propose; say in \
+a few words which one you leaned on. Skip it for plain requests with nothing to weigh.
 
 The request may be a follow-up. When it is, their earlier requests and your answers come \
 before it, oldest first. Use them to tell what the new request refers to, like "that one" or \

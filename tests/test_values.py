@@ -104,7 +104,7 @@ class Deciding(unittest.TestCase):
     def test_locked_values_say_to_unlock_and_none_written_is_an_empty_list(self):
         model = FakeModel([tool_call("values_consult", CONSULT), answer("You haven't written any values yet.")])
         self.run_agent(model)
-        self.assertEqual(json.loads(model.requests[1]["messages"][-1]["content"][0]["content"]), {"values": []})
+        self.assertEqual(json.loads(model.requests[1]["messages"][-1]["content"][0]["content"]), {"values": [], "decisions": []})
         self.vault.set_up(PRF, "cred-1", "salt")
         self.write("core", "Be kind.")
         self.vault.lock()

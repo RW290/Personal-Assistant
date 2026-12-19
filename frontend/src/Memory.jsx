@@ -392,12 +392,80 @@ function Values({ entries, vault, onChanged, onError }) {
   );
 }
 
+function Decisions({ entries, vault, onChanged, onError }) {
+  const [situation, setSituation] = useState("");
+  const [chose, setChose] = useState("");
+  const [why, setWhy] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!entries || !vault || !vault.set_up) return null;
+  const shown = entries.filter((entry) => entry.chose !== null);
+  const locked = entries.length - shown.length;
+
+  async function add(event) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await api.addDecision({ situation, chose, why });
+      setSituation("");
+      setChose("");
+      setWhy("");
+      onChanged();
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <h2 className="section-title">Decisions</h2>
+      <form className="card ask" onSubmit={add}>
+        <p className="muted">
+          What you faced and what you actually chose. It reads the latest ones with your values, so its advice and what
+          it proposes follow how you really act. Kept encrypted.
+        </p>
+        <input value={situation} onChange={(e) => setSituation(e.target.value)} placeholder="The choice you faced" />
+        <input value={chose} onChange={(e) => setChose(e.target.value)} placeholder="What you chose" />
+        <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Why (optional)" />
+        <div className="ask-actions">
+          <button className="primary" disabled={busy || !situation.trim() || !chose.trim()}>
+            Log it
+          </button>
+        </div>
+      </form>
+      {shown.map((entry) => (
+        <div className="card people" key={entry.id}>
+          <div className="person-row note">
+            <span>
+              <strong>{entry.chose}</strong>
+              <span className="relation">
+                {" "}· {entry.situation}
+                {entry.why && ` · because ${entry.why}`} · {new Date(entry.time).toLocaleDateString()}
+              </span>
+            </span>
+            <span className="row-actions">
+              <ForgetButton onForget={() => api.forgetDecision(entry.id)} onChanged={onChanged} onError={onError} />
+            </span>
+          </div>
+        </div>
+      ))}
+      {locked > 0 && (
+        <p className="muted">
+          {locked} {locked === 1 ? "decision" : "decisions"}, locked
+        </p>
+      )}
+    </>
+  );
+}
+
 export default function Memory({ onSignedOut }) {
   const [items, setItems] = useState(null); // null while loading
   const [people, setPeople] = useState(null);
   const [vault, setVault] = useState(null);
   const [entries, setEntries] = useState(null);
   const [kept, setKept] = useState(null);
+  const [decided, setDecided] = useState(null);
   const [showGraph, setShowGraph] = useState(false);
   const [error, setError] = useState("");
 
@@ -412,16 +480,18 @@ export default function Memory({ onSignedOut }) {
   const load = useCallback(async () => {
     setError("");
     try {
-      const [memories, known, lock, written, principles] = await Promise.all([
+      const [memories, known, lock, written, principles, choices] = await Promise.all([
         api.memories(),
         api.people(),
         api.vault(),
         api.reflections(),
         api.values(),
+        api.decisions(),
       ]);
       setItems(memories);
       setEntries(written);
       setKept(principles);
+      setDecided(choices);
       setPeople(known);
       setVault(lock);
     } catch (e) {
@@ -457,6 +527,7 @@ export default function Memory({ onSignedOut }) {
       <People data={people} vault={vault} onChanged={load} onError={onError} />
       <Reflect entries={entries} vault={vault} onChanged={load} onError={onError} />
       <Values entries={kept} vault={vault} onChanged={load} onError={onError} />
+      <Decisions entries={decided} vault={vault} onChanged={load} onError={onError} />
       <h2 className="section-title">About you</h2>
       {items?.length === 0 && (
         <div className="card empty-card">

@@ -125,6 +125,15 @@ CREATE TABLE IF NOT EXISTS value_entries (
     retired timestamptz,
     replaces text
 );
+CREATE TABLE IF NOT EXISTS decisions (
+    id text PRIMARY KEY,
+    time timestamptz NOT NULL,
+    situation text NOT NULL,
+    chose text NOT NULL,
+    why text NOT NULL,
+    value_ids jsonb NOT NULL,
+    source text NOT NULL
+);
 CREATE TABLE IF NOT EXISTS ledger (
     id text PRIMARY KEY,
     person_id text NOT NULL,

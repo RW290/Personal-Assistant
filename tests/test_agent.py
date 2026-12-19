@@ -86,6 +86,7 @@ class AnswersDirectly(unittest.TestCase):
                 records_tool.RECORDS_UPDATE["definition"],
                 values_tool.VALUES_CONSULT["definition"],
                 values_tool.VALUES_SUGGEST["definition"],
+                values_tool.DECISIONS_LOG["definition"],
             ],
         )
         self.assertEqual(sent["messages"], [{"role": "user", "content": "Hi"}])

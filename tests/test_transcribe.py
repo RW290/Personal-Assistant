@@ -2,10 +2,12 @@
 import unittest
 from unittest import mock
 
+import httpx
 from fastapi.testclient import TestClient
 
 from backend import main
 from backend.core import agent
+from backend.services import speech
 from backend.core.config import ASSISTANT_TOKEN
 from tests.fake_model import FakeModel
 
@@ -78,6 +80,22 @@ class Transcribe(unittest.TestCase):
 
         self.assertEqual(response.status_code, 502)
         self.assertEqual(response.json()["detail"], "Couldn't transcribe the recording.")
+
+    def test_a_dropped_connection_to_scribe_is_a_502_not_a_crash(self):
+        def drop(*args, **kwargs):
+            raise httpx.ConnectError("made-up drop")
+
+        with mock.patch.object(speech.httpx, "post", drop), self.assertRaises(speech.TranscriptionError) as error:
+            speech.transcribe(b"made-up audio", "recording.m4a")
+        self.assertEqual(str(error.exception), "Couldn't reach Scribe: ConnectError")
+
+    def test_a_dropped_connection_to_text_to_speech_is_a_speech_error(self):
+        def drop(*args, **kwargs):
+            raise httpx.ReadTimeout("made-up timeout")
+
+        with mock.patch.object(speech, "ELEVENLABS_VOICE_ID", "made-up-voice"), \
+                mock.patch.object(speech.httpx, "post", drop), self.assertRaises(speech.SpeechError):
+            speech.speak("Hello.")
 
     def test_the_server_log_gets_sizes_only(self):
         self.hear("What's on Friday?")

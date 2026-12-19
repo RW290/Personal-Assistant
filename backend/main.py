@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.core import progress, push, talk
+from backend.core import files, progress, push, talk
 from backend.core.agent import AgentError, run_agent
 from backend.core.config import ASSISTANT_TOKEN, ELEVENLABS_VOICE_ID, TALK_LLM_TOKEN, VOICE_MODE
 from backend.core.conversation import conversation
@@ -320,6 +320,38 @@ def ask(request: Request, body: Ask):
         len(text), len(result["answer"]), len(earlier), result["rounds"], len(result["tool_calls"]),
     )
     return pushed(request, reply(request, text, result))
+
+
+@app.post("/api/ask-file")
+def ask_file(
+    request: Request,
+    file: UploadFile,
+    text: str = Form(...),
+    timezone: str = Form(DEFAULT_TIMEZONE),
+    latitude: float | None = Form(None),
+    longitude: float | None = Form(None),
+):
+    local_tz = get_timezone(timezone)
+    if local_tz is None:
+        raise HTTPException(400, f"Unknown time zone {timezone!r}.")
+    text = text.strip() or "What's in this file?"
+    if len(text) > MAX_ASK_CHARACTERS:
+        raise HTTPException(413, "That request is too long.")
+    data = file.file.read(files.MAX_PDF_BYTES + 1)
+    try:
+        block = files.as_block(data)
+    except files.FileProblem as error:
+        raise HTTPException(400, str(error)) from error
+    name = (file.filename or "a file")[:80]
+    earlier = conversation.list()
+    try:
+        result = run_agent(text, local_tz, earlier=earlier, location=rough_place(latitude, longitude), attachments=[block])
+    except AgentError as e:
+        log.error("ask-file failed: %s", e.kind)
+        raise HTTPException(502, str(e))
+    log.info("ask-file: %s, %d bytes, %d rounds, %d tool calls", block["source"]["media_type"], len(data),
+             result["rounds"], len(result["tool_calls"]))
+    return reply(request, f"{text} (with {name})", result)
 
 
 app.include_router(web_router)

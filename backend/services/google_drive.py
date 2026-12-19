@@ -1,4 +1,4 @@
-"""My Google Drive, read-only: finds files by their words and reads Google Docs, Sheets, Slides and plain text files."""
+"""My Google Drive, read-only: finds files by their words and reads Google Docs, Sheets, Slides, PDFs and plain text files."""
 import httpx
 
 from backend.core import config
@@ -7,6 +7,8 @@ from backend.services import google_auth
 
 API = "https://www.googleapis.com/drive/v3/files"
 MAX_BYTES = 1_000_000
+MAX_PDF_BYTES = 20 * 1024 * 1024
+PDF = "application/pdf"
 EXPORTS = {
     "application/vnd.google-apps.document": "text/plain",
     "application/vnd.google-apps.presentation": "text/plain",
@@ -68,9 +70,17 @@ def shown(item: dict) -> dict:
             "modified": item.get("modifiedTime", ""), "link": item.get("webViewLink", "")}
 
 
-def read(file_id: str) -> tuple[dict, str]:
+def read(file_id: str) -> tuple[dict, str | bytes]:
+    """A file's text, or for a PDF its bytes, which Claude reads itself."""
     item = get(f"/{file_id}", {"fields": FIELDS}).json()
     kind = item.get("mimeType", "")
+    if kind == PDF:
+        if int(item.get("size") or 0) > MAX_PDF_BYTES:
+            raise ToolError("That PDF is too big to read (over 20 MB). Tell the user, and give them the link instead.")
+        data = get(f"/{file_id}", {"alt": "media"}).content
+        if not data.startswith(b"%PDF-"):
+            raise ToolError("That file says it's a PDF but isn't one. Tell the user, and give them the link instead.")
+        return shown(item), data
     if kind in EXPORTS:
         text = get(f"/{file_id}/export", {"mimeType": EXPORTS[kind]}).text
     elif kind in PLAIN:
@@ -79,7 +89,7 @@ def read(file_id: str) -> tuple[dict, str]:
         text = get(f"/{file_id}", {"alt": "media"}).text
     else:
         raise ToolError(
-            f"It can read Google Docs, Sheets, Slides and plain text files, not {kind or 'this kind of file'}. "
+            f"It can read Google Docs, Sheets, Slides, PDFs and plain text files, not {kind or 'this kind of file'}. "
             "Tell the user, and give them the link instead."
         )
     return shown(item), text

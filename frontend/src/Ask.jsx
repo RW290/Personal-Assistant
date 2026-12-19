@@ -12,6 +12,8 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
   const [writing, setWriting] = useState(false);
   const [step, setStep] = useState(null);
   const [cards, setCards] = useState({});
+  const [attached, setAttached] = useState(null);
+  const picker = useRef(null);
   const place = useRef(null);
   const recorder = useRef(null);
   const open = useRef(true);
@@ -176,7 +178,8 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
   }
 
   async function ask(words, speakIt = false) {
-    const asked = words.trim();
+    const file = attached;
+    const asked = words.trim() || (file ? "What's in this file?" : "");
     if (!asked) return;
     setBusy(true);
     setError("");
@@ -190,12 +193,12 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
         .catch(() => {});
     }, 700);
     try {
-      const body = await api.ask(asked, place.current, progressId);
+      const body = file ? await api.askFile(asked, file, place.current) : await api.ask(asked, place.current, progressId);
       setTurns((shown) => [
         ...shown,
         {
           id: body.id,
-          asked,
+          asked: file ? `${asked} (with ${file.name})` : asked,
           title: body.title,
           message: body.message,
           waiting: body.waiting ?? [],
@@ -203,6 +206,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
         },
       ]);
       setText("");
+      setAttached(null);
       if (talkingRef.current || speakIt) sayAloud(body.message, talkingRef.current);
     } catch (e) {
       if (e instanceof SignedOutError) onSignedOut();
@@ -218,7 +222,8 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
     <>
       <form className="card ask" onSubmit={submit}>
         <p className="muted">
-          Type a request or tap Speak, the same as saying it to the Action button. In Talk mode, what you say is
+          Type a request or tap Speak, the same as saying it to the Action button. Attach a PDF or a picture to
+          ask about it; it's read for that one request and never kept. In Talk mode, what you say is
           asked straight away, the answer is spoken back, and it listens again until you tap Stop. Anything that
           changes something waits in Approvals for your tap.
         </p>
@@ -228,7 +233,28 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
+        {attached && (
+          <p className="attached">
+            <span>{attached.name}</span>
+            <button type="button" className="ghost-btn" onClick={() => setAttached(null)}>
+              Remove
+            </button>
+          </p>
+        )}
+        <input
+          ref={picker}
+          type="file"
+          accept="application/pdf,image/png,image/jpeg,image/gif,image/webp"
+          hidden
+          onChange={(event) => {
+            setAttached(event.target.files?.[0] ?? null);
+            event.target.value = "";
+          }}
+        />
         <div className="ask-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={() => picker.current?.click()}>
+            Attach
+          </button>
           {canRecord && (
             <button
               type="button"
@@ -248,7 +274,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
               {talking ? (playing ? "Speaking…" : "Talk mode on") : "Talk mode"}
             </button>
           )}
-          <button className="primary" disabled={busy || recording || writing || !text.trim()}>
+          <button className="primary" disabled={busy || recording || writing || (!text.trim() && !attached)}>
             <span className="btn-content">
               {busy && <Spinner size={15} />}
               <span>{busy ? "Asking…" : "Ask"}</span>

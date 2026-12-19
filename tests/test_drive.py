@@ -21,6 +21,8 @@ FILES = {
              "modifiedTime": "2026-03-01T10:00:00Z", "webViewLink": "https://docs.google.com/document/d/doc1"},
     "sheet1": {"id": "sheet1", "name": "Budget", "mimeType": "application/vnd.google-apps.spreadsheet"},
     "pdf1": {"id": "pdf1", "name": "Lease", "mimeType": "application/pdf"},
+    "png1": {"id": "png1", "name": "Scan", "mimeType": "image/png"},
+    "bigpdf": {"id": "bigpdf", "name": "Huge", "mimeType": "application/pdf", "size": str(30 * 1024 * 1024)},
     "big1": {"id": "big1", "name": "Log", "mimeType": "text/plain", "size": "5000000"},
 }
 
@@ -42,6 +44,8 @@ class FakeDrive:
         file_id = parts[4]
         if file_id not in FILES:
             return httpx.Response(404, json={"error": {"code": 404}})
+        if request.url.params.get("alt") == "media":
+            return httpx.Response(200, content=b"%PDF-1.7 made-up lease")
         if request.url.path.endswith("/export"):
             return httpx.Response(200, text="Ship the beta by June." if file_id == "doc1" else "a,b\n1,2")
         return httpx.Response(200, json=FILES[file_id])
@@ -78,10 +82,22 @@ class Drive(unittest.TestCase):
         self.use()
         self.assertEqual(self.run_tool(action="read", words="", file_id="doc1")["text"], "Ship the beta by June.")
         self.assertEqual(self.run_tool(action="read", words="", file_id="sheet1")["text"], "a,b\n1,2")
-        for file_id, says in (("pdf1", "not application/pdf"), ("big1", "too big"), ("nope", "no file")):
+        for file_id, says in (("png1", "not image/png"), ("big1", "too big"), ("bigpdf", "too big"), ("nope", "no file")):
             with self.assertRaises(ToolError) as refused:
                 self.run_tool(action="read", words="", file_id=file_id)
             self.assertIn(says, str(refused.exception))
+
+    def test_a_pdf_goes_to_claude_as_a_document_inside_the_tool_result(self):
+        self.use()
+        found = self.run_tool(action="read", words="", file_id="pdf1")
+        self.assertEqual((found["name"], found["text"]), ("Lease", ""))
+        content = json.dumps(found)
+        with mock.patch.dict(agent.TOOLS_BY_NAME, {"drive_search": drive_tool.DRIVE_SEARCH}):
+            sent = agent.with_attachments("drive_search", "", content)
+            self.assertEqual(sent[0], {"type": "text", "text": content})
+            self.assertEqual((sent[1]["type"], sent[1]["source"]["media_type"]), ("document", "application/pdf"))
+            self.assertEqual(agent.with_attachments("drive_search", "", content), content)
+        self.assertEqual(drive_tool.FETCHED, {})
 
     def test_a_sign_in_without_drive_says_how_to_fix_it(self):
         self.use(httpx.Response(403, text='{"error": {"message": "Request had insufficient authentication scopes."}}'))

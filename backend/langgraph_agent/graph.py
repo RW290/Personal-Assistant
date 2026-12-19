@@ -98,7 +98,8 @@ def build(client, local_tz: ZoneInfo, now: dt.datetime, location=None, checkpoin
             tool_calls.append({"tool": call.name, "arguments": call.input, "ok": not problem})
             if write is not None:
                 writes.append((call.name, content, write))
-            results.append({"type": "tool_result", "tool_use_id": call.id, "content": content, "is_error": bool(problem)})
+            results.append({"type": "tool_result", "tool_use_id": call.id,
+                            "content": agent.with_attachments(call.name, problem, content), "is_error": bool(problem)})
         update = {"tool_calls": tool_calls, "messages": state["messages"] + [{"role": "user", "content": results}]}
         if writes:
             update["waiting"] = [{"tool": name, "summary": summary, "write": write} for name, summary, write in writes]

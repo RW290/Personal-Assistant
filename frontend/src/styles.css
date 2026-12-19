@@ -624,6 +624,7 @@ button.danger {
 
 .ask-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -1270,4 +1271,14 @@ button.small {
 .ask select,
 .ask input {
   margin-bottom: 10px;
+}
+
+.attached {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }

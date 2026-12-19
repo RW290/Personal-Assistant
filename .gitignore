@@ -24,7 +24,7 @@ venv/
 .DS_Store
 
 # Web app: downloaded libraries (the built frontend/dist is committed)
-frontend/node_modules/
+node_modules/
 
 # Eval results: made-up data, but long and rerun often
 evals/results/

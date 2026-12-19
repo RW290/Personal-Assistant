@@ -50,6 +50,7 @@ The core is my own agent loop on Claude's Messages API, with no agent framework:
 
 - **LangGraph version** (`backend/langgraph_agent/graph.py`): the same agent as a graph (model, tools, approve), each step saved by a checkpointer (Postgres with `postgres_checkpointer`), and every write an interrupt that my tap resumes, even after a restart.
 - **Supervisor and workers** (`backend/langgraph_agent/router.py`): a Haiku planner splits a request with several parts across calendar, email, memory and to-do workers, each with only its own tools; their writes are gathered for one tap.
+- **MCP client** (`backend/services/mcp_client.py`): a hand-written Streamable HTTP client (initialize, session id, `tools/call`, JSON or event-stream answers) that lets the Google tools run on Google's own MCP servers (`GOOGLE_MCP=on`), with my tool definitions and approval queue still in front.
 - **Memory search** (`backend/core/retrieval.py`): hybrid search, pgvector cosine distance plus Postgres full-text search fused with reciprocal rank fusion in one SQL query, then an optional Claude rerank (`RERANK=on`). Scored on 30 labeled questions with recall@1, recall@3 and MRR (`python scripts/recall_eval.py --rerank`).
 - **Evals** (`evals/`): 50 requests, 10 prompt-injection tests, draft, multi-part and decision cases on made-up data, graded on tool choice, arguments and the queued write, repeatable (`--runs N`), priced per model, and run on all three loops (`python scripts/run_evals.py --loop all`). Failures are sorted into a taxonomy for review (`scripts/failure_report.py`), and drafts are graded by an LLM judge calibrated against my own labels (`scripts/judge_drafts.py`).
 
@@ -81,6 +82,7 @@ Keys never go in code. They live in `.env` on my Mac (ignored by git) and in Rep
 | Memory search scores: recall@1, recall@3, MRR on 30 labeled questions | [scripts/recall_eval.py](scripts/recall_eval.py) |
 | The LLM judge for drafts, and calibrating it on my labels | [scripts/judge_drafts.py](scripts/judge_drafts.py) |
 | The failure taxonomy for a saved eval run | [scripts/failure_report.py](scripts/failure_report.py) |
+| Moving the Google tools onto Google's MCP servers | [docs/setup.md](docs/setup.md#13-googles-mcp-servers-optional) |
 | Running it on Replit | [replit.md](replit.md) |
 | The privacy policy Google's sign-in screen links to | [docs/privacy.md](docs/privacy.md) |
 | How I work with Claude Code | [CLAUDE.md](CLAUDE.md) |

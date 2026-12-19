@@ -7,8 +7,9 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from backend.core import config
 from backend.core.errors import ToolError
-from backend.services import google_gmail
+from backend.services import gmail_mcp, google_gmail
 
 NAME = "gmail_search"
 MAX_RESULTS = 10
@@ -17,7 +18,7 @@ MAX_BODY_CHARACTERS = 6000
 WHOLE_INBOX = "in:inbox -category:promotions -category:social"
 PERIODS = {"day": dt.timedelta(hours=24), "week": dt.timedelta(days=7)}
 
-GMAIL = google_gmail
+GMAIL = gmail_mcp if config.GOOGLE_MCP == "on" else google_gmail
 SERVICE = "Gmail"
 
 NOT_CONNECTED = (

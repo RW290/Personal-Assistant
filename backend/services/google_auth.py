@@ -12,6 +12,8 @@ from backend.core.errors import ToolError
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 CALENDAR = "https://www.googleapis.com/auth/calendar.events.owned"
+# Google's Calendar MCP server doesn't take the narrower "events on calendars I own" permission.
+CALENDAR_FOR_MCP = "https://www.googleapis.com/auth/calendar.events"
 GMAIL_READ_ONLY = "https://www.googleapis.com/auth/gmail.readonly"
 TASKS = "https://www.googleapis.com/auth/tasks"
 DRIVE_READ_ONLY = "https://www.googleapis.com/auth/drive.readonly"
@@ -20,6 +22,13 @@ ACCOUNTS = {
     "work": {"scopes": [CALENDAR, GMAIL_READ_ONLY, TASKS], "env_name": "GOOGLE_REFRESH_TOKEN"},
     "shopping": {"scopes": [GMAIL_READ_ONLY], "env_name": "GOOGLE_SHOPPING_REFRESH_TOKEN"},
 }
+
+
+
+def scopes(account: str, with_drive: bool = False, for_mcp: bool = False) -> list[str]:
+    asked = [CALENDAR_FOR_MCP if for_mcp and scope == CALENDAR else scope for scope in ACCOUNTS[account]["scopes"]]
+    return asked + ([DRIVE_READ_ONLY] if with_drive else [])
+
 
 SIGN_IN_AGAIN = (
     "Google sign-in has expired or was revoked, so the calendar can't be reached. Calling the tool again "

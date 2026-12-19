@@ -6,13 +6,14 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from backend.services import google_calendar
+from backend.core import config
+from backend.services import calendar_mcp, google_calendar
 
 NAME = "calendar_list_events"
 MAX_DAYS = 31
 MAX_EVENTS = 50
 
-CALENDAR = google_calendar
+CALENDAR = calendar_mcp if config.GOOGLE_MCP == "on" else google_calendar
 SERVICE = "Google Calendar"
 
 DESCRIPTION = f"""Reads the user's calendar and lists the events between two dates. Both dates \

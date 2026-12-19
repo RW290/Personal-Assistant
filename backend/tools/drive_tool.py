@@ -87,7 +87,6 @@ DRIVE_SEARCH = {
     "definition": {
         "name": "drive_search",
         "description": DESCRIPTION,
-        "strict": True,
         "input_schema": anthropic.transform_schema(DriveInput),
     },
     "input_model": DriveInput,

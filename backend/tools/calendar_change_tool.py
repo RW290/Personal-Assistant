@@ -175,7 +175,6 @@ CALENDAR_CHANGE_EVENT = {
     "definition": {
         "name": NAME,
         "description": DESCRIPTION,
-        "strict": True,
         "input_schema": anthropic.transform_schema(ChangeEventInput),
         "input_examples": INPUT_EXAMPLES,
     },

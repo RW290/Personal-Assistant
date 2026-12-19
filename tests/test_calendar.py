@@ -22,9 +22,9 @@ class TheToolDefinition(unittest.TestCase):
     def test_the_description_has_at_least_four_sentences(self):
         self.assertGreaterEqual(self.definition["description"].count(". "), 4)
 
-    def test_strict_mode_is_on_and_the_schema_fits_it(self):
+    def test_a_read_is_not_strict_but_its_schema_still_fits_strict_mode(self):
         schema = self.definition["input_schema"]
-        self.assertIs(self.definition["strict"], True)
+        self.assertNotIn("strict", self.definition)
         self.assertIs(schema["additionalProperties"], False)
         self.assertEqual(sorted(schema["required"]), ["end_date", "reason", "start_date"])
         self.assertEqual(sorted(schema["properties"]), ["end_date", "reason", "start_date"])

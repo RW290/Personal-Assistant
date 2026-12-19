@@ -183,7 +183,6 @@ TASKS_LIST = {
     "definition": {
         "name": "tasks_list",
         "description": LIST_DESCRIPTION,
-        "strict": True,
         "input_schema": anthropic.transform_schema(ListTasksInput),
     },
     "input_model": ListTasksInput,

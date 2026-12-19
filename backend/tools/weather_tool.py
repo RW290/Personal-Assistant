@@ -49,7 +49,6 @@ WEATHER_FORECAST = {
     "definition": {
         "name": NAME,
         "description": DESCRIPTION,
-        "strict": True,
         "input_schema": anthropic.transform_schema(WeatherInput),
     },
     "input_model": WeatherInput,

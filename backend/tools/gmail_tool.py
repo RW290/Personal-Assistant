@@ -198,7 +198,6 @@ GMAIL_SEARCH = {
     "definition": {
         "name": NAME,
         "description": DESCRIPTION,
-        "strict": True,
         "input_schema": anthropic.transform_schema(GmailInput),
         "input_examples": INPUT_EXAMPLES,
     },

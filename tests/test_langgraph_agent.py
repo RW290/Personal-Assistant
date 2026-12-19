@@ -11,7 +11,7 @@ NEW_YORK = ZoneInfo("America/New_York")
 NOW = dt.datetime(2026, 3, 4, 14, 30, tzinfo=NEW_YORK)
 FRIDAY = {"start_date": "2026-03-06", "end_date": "2026-03-06", "reason": "The user asked about Friday."}
 DINNER = {"title": "Dinner with Sam", "date": "2026-03-06", "start_time": "19:00", "duration_minutes": 90,
-          "time_zone": None, "reason": "The user asked to add dinner."}
+          "time_zone": None, "user_confirmed": True, "reason": "The user asked to add dinner."}
 
 
 class LangGraphAgent(unittest.TestCase):

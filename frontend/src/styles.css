@@ -1231,6 +1231,16 @@ button.small {
   background: transparent;
 }
 
+.menu-sheet .menu-notify.off {
+  color: var(--danger);
+}
+
+.menu-spend {
+  margin: 2px 12px 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .menu-problem {
   margin: 2px 12px 6px;
   font-size: 13px;

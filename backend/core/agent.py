@@ -14,6 +14,7 @@ from backend.core.config import AGENT_MODEL, ANTHROPIC_API_KEY, WEB_SEARCH
 from backend.core.errors import ToolError
 from backend.core import people as people_memory
 from backend.core.recall import relevant
+from backend.core import safety
 from backend.core.review import MAX_REVISIONS, review_draft
 from backend.tools import (
     calendar_change_tool, calendar_tool, calendar_write_tool, commitments_tool, gmail_draft_tool, gmail_tool,
@@ -156,6 +157,10 @@ def ask_model(client, system: list, messages: list, container: str | None = None
     # A reply cut off at the token limit is never used: ask once more with a higher limit.
     for max_tokens in (MAX_TOKENS, RETRY_MAX_TOKENS):
         try:
+            safety.check_cap()
+        except safety.CapReached as error:
+            raise AgentError("over_budget", str(error)) from error
+        try:
             response = client.messages.create(
                 model=AGENT_MODEL,
                 max_tokens=max_tokens,
@@ -173,6 +178,7 @@ def ask_model(client, system: list, messages: list, container: str | None = None
             ) from error
 
         usage = response.usage
+        safety.record(AGENT_MODEL, usage)
         # Numbers only, never content.
         log.info(
             "agent: model replied, stop=%s, tokens in=%d out=%d cache_read=%d",
@@ -211,6 +217,8 @@ def run_tool(
             f"The arguments don't fit {call.name}: {describe_problems(error)}. Fix them and call the tool again."
         ), None
 
+    if tool["is_write"] and not safety.safety.writes_on():
+        return "writes_off", safety.WRITES_OFF, None
     try:
         if tool["is_write"]:
             # A write is never run here: it is checked and described, and run_agent puts it in the approval queue.
@@ -234,6 +242,7 @@ PLAIN_PROBLEMS = {
     "bad_arguments": "It filled in the details wrongly, and was told how to fix them.",
     "tool_crash": "It failed in a way nobody planned for.",
     "needs_revision": "Its own review sent the draft back to fix, and it tried again.",
+    "writes_off": "Changes are turned off, so it couldn't propose this.",
 }
 
 
@@ -285,6 +294,8 @@ def run_approved(item: Approval, actions: ActionLog | None = None) -> tuple[bool
     try:
         if tool is None or not tool["is_write"]:
             raise ToolError(f"There is no write tool named {item.tool} any more, so nothing was changed.")
+        if not safety.safety.writes_on():
+            raise ToolError("Changes are turned off, so nothing was changed.")
         ok, result = True, tool["run"](item.arguments)
     except ToolError as error:
         ok, result = False, str(error)

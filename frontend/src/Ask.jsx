@@ -3,6 +3,7 @@ import { api, SignedOutError } from "./api.js";
 import ApprovalCard from "./ApprovalCard.jsx";
 import Cards from "./Cards.jsx";
 import { PlayfulProgress, Spinner } from "./Loading.jsx";
+import Unlock from "./Unlock.jsx";
 import VoiceMode from "./VoiceMode.jsx";
 
 const SPOKE = 0.08;
@@ -388,6 +389,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
           message: body.message,
           waiting: body.waiting ?? [],
           cards: body.cards ?? [],
+          needsUnlock: Boolean(body.needs_unlock),
         },
       ]);
       setText("");
@@ -426,7 +428,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
         </section>
       )}
 
-      {turns.map((turn) => (
+      {turns.map((turn, index) => (
         <div className="exchange" key={turn.id}>
           <p className="bubble mine">{turn.asked}</p>
           <article className="bubble theirs">
@@ -444,6 +446,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview, onApproval
                 )}
               </div>
             )}
+            {turn.needsUnlock && index === turns.length - 1 && !busy && <Unlock onAskAgain={() => ask(turn.asked)} />}
             <button className="ghost-btn read-aloud" onClick={() => sayAloud(turn.message, false)}>
               Read aloud
             </button>

@@ -184,3 +184,18 @@ class Ask(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NeedsUnlock(unittest.TestCase):
+    def outcome(self, calls=(), text="Done."):
+        return {"answer": text, "tool_calls": list(calls), "waiting": [], "rounds": 1, "cards": []}
+
+    def test_a_values_tool_that_hit_the_lock_asks_for_face_id(self):
+        with mock.patch.object(main.vault, "unlocked_until", return_value=None):
+            self.assertTrue(main.needs_unlock(self.outcome([{"tool": "values_consult", "arguments": {}, "ok": False}])))
+            self.assertTrue(main.needs_unlock(self.outcome(text="Your notes are locked; the app will ask for Face ID.")))
+            self.assertFalse(main.needs_unlock(self.outcome([{"tool": "calendar_list_events", "arguments": {}, "ok": False}])))
+
+    def test_nothing_is_asked_while_it_is_unlocked(self):
+        with mock.patch.object(main.vault, "unlocked_until", return_value=dt.datetime.now()):
+            self.assertFalse(main.needs_unlock(self.outcome([{"tool": "values_consult", "arguments": {}, "ok": False}])))

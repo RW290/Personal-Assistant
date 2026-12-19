@@ -15,8 +15,8 @@ from backend.core.vault import VaultError, vault
 
 SERVICE = "Values"
 LOCKED = (
-    "Their values are locked behind Face ID. Calling the tool again won't help: tell the user to unlock on the "
-    "Memory screen of the web app, then ask again."
+    "Their values are locked behind Face ID. Calling the tool again won't help: tell the user in one sentence "
+    "that their values are locked and the app will ask for Face ID right below to unlock them, then ask again."
 )
 
 CONSULT_DESCRIPTION = """Reads the user's own written values, so you can help them think a decision through. \

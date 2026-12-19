@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api, SignedOutError } from "./api.js";
 import { LoadingState, Spinner } from "./Loading.jsx";
 import { when } from "./when.js";
 import Vault from "./Vault.jsx";
+
+const Graph = lazy(() => import("./Graph.jsx"));
 
 function Item({ item, onChanged, onError }) {
   const [busy, setBusy] = useState(null); // "pin" | "forget" | null
@@ -210,6 +212,7 @@ export default function Memory({ onSignedOut }) {
   const [people, setPeople] = useState(null);
   const [vault, setVault] = useState(null);
   const [entries, setEntries] = useState(null);
+  const [showGraph, setShowGraph] = useState(false);
   const [error, setError] = useState("");
 
   const onError = useCallback(
@@ -251,6 +254,16 @@ export default function Memory({ onSignedOut }) {
       </p>
       {error && <p className="error-banner">{error}</p>}
       {items === null && <LoadingState label="Loading…" />}
+      {items !== null && people && (
+        <button className="secondary graph-open" onClick={() => setShowGraph(true)}>
+          See it all as a graph
+        </button>
+      )}
+      {showGraph && (
+        <Suspense fallback={<LoadingState label="Drawing the graph…" />}>
+          <Graph people={people} memories={items} onClose={() => setShowGraph(false)} />
+        </Suspense>
+      )}
       <People data={people} vault={vault} onChanged={load} onError={onError} />
       <Reflect entries={entries} vault={vault} onChanged={load} onError={onError} />
       <h2 className="section-title">About you</h2>

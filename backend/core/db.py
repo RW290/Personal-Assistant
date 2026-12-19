@@ -105,6 +105,23 @@ CREATE TABLE IF NOT EXISTS spending (
     month text PRIMARY KEY,
     dollars double precision NOT NULL
 );
+CREATE TABLE IF NOT EXISTS items (
+    id text PRIMARY KEY,
+    kind text NOT NULL,
+    text text NOT NULL,
+    person_id text,
+    time timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ledger (
+    id text PRIMARY KEY,
+    person_id text NOT NULL,
+    cents bigint NOT NULL,
+    direction text NOT NULL,
+    what text NOT NULL,
+    day date NOT NULL,
+    settled boolean NOT NULL,
+    time timestamptz NOT NULL
+);
 """
 
 

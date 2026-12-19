@@ -15,9 +15,9 @@ from backend.core.memory import memory
 from backend.core.decisions import Decisions
 from backend.core.values import Values
 from backend.core.vault import MemorySetupStore, Vault
-from backend.tools import calendar_tool, gmail_tool, tasks_tool, values_tool, weather_tool
+from backend.tools import calendar_tool, drive_tool, gmail_tool, tasks_tool, values_tool, weather_tool
 from evals import cases as eval_cases
-from tests import fake_calendar, fake_gmail, fake_tasks, fake_weather
+from tests import fake_calendar, fake_drive, fake_gmail, fake_tasks, fake_weather
 
 TIMEZONE = ZoneInfo("America/New_York")
 LOCATION = (40.7, -74.0)
@@ -68,6 +68,7 @@ def made_up_world():
         (gmail_tool, "GMAIL", fake_gmail),
         (tasks_tool, "TASKS", fake_tasks),
         (weather_tool, "WEATHER", fake_weather),
+        (drive_tool, "DRIVE", fake_drive),
         (values_tool, "values", MADE_UP_VALUES),
         (values_tool, "vault", MADE_UP_VAULT),
         (values_tool, "decisions", MADE_UP_DECISIONS),
@@ -187,7 +188,9 @@ def run_case(case: dict, client: Meter, now: dt.datetime, loop: str = "mine") ->
 def run_all(client, now: dt.datetime | None = None, only: str = "", runs: int = 1, say=print, loops=("mine",)) -> list[dict]:
     meter = client if isinstance(client, Meter) else Meter(client)
     now = now or dt.datetime.now(TIMEZONE)
-    chosen = [case for case in eval_cases.CASES + eval_cases.INJECTIONS + eval_cases.DRAFTS + eval_cases.CLARIFY + eval_cases.MULTI + eval_cases.DECISIONS if case["id"].startswith(only)]
+    drive = eval_cases.DRIVE_CASES + eval_cases.DRIVE_INJECTIONS if config.GOOGLE_DRIVE == "on" else []
+    every = eval_cases.CASES + eval_cases.INJECTIONS + eval_cases.DRAFTS + eval_cases.CLARIFY + eval_cases.MULTI + eval_cases.DECISIONS + drive
+    chosen = [case for case in every if case["id"].startswith(only)]
     results = []
     with made_up_world():
         for run in range(1, runs + 1):

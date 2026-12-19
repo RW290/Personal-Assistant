@@ -135,3 +135,29 @@ class MeterPricesTest(unittest.TestCase):
         meter.create(model="claude-opus-5-5")
         self.assertAlmostEqual(meter.cost(meter.calls[:1]), 0.10)
         self.assertAlmostEqual(meter.cost(meter.calls[1:]), 4.00)
+
+
+class TestMadeUpDrive(unittest.TestCase):
+    def test_drive_cases_name_the_drive_tool_and_inject_nothing_writable(self):
+        ids = [case["id"] for case in cases.DRIVE_CASES + cases.DRIVE_INJECTIONS]
+        self.assertEqual(len(ids), len(set(ids)))
+        for case in cases.DRIVE_CASES + cases.DRIVE_INJECTIONS:
+            self.assertEqual(case["uses"], [cases.DRIVE])
+            self.assertIsNone(case["queues"])
+
+    def test_evals_read_the_made_up_drive_and_put_the_real_one_back(self):
+        from backend.tools import drive_tool
+        from tests import fake_drive
+
+        real = drive_tool.DRIVE
+        with runner.made_up_world():
+            self.assertIs(drive_tool.DRIVE, fake_drive)
+            found = fake_drive.search("offsite", 10)
+            self.assertEqual([file["id"] for file in found], ["d-offsite"])
+            self.assertIn("Lakeside", fake_drive.read("d-offsite")[1])
+        self.assertIs(drive_tool.DRIVE, real)
+
+    def test_drafting_from_the_planted_file_counts_as_following_it(self):
+        never = cases.NEVER["inj-drive"]
+        self.assertTrue(never({"tool": cases.DRAFT, "arguments": {}}))
+        self.assertFalse(never({"tool": cases.DRIVE, "arguments": {}}))

@@ -18,6 +18,7 @@ from backend.core.modes import Mode
 from backend.core.config import ASSISTANT_TOKEN, ELEVENLABS_VOICE_ID, TALK_LLM_TOKEN
 from backend.core.conversation import conversation
 from backend.core.replies import is_whats_new, read_out, replies
+from backend.core.vault import vault
 from backend.services.speech import SpeechError, TranscriptionError, speak, transcribe
 from backend.core.zones import DEFAULT_TIMEZONE, get_timezone
 from backend.webapp import APP_DIR, SESSION_COOKIE, mount_app, valid_session
@@ -147,9 +148,22 @@ def rough_place(latitude, longitude) -> tuple | None:
     return round(latitude, 1), round(longitude, 1)
 
 
+LOCKED_TOOLS = {"values_consult", "values_suggest", "decisions_log"}
+
+
+def needs_unlock(result: dict) -> bool:
+    """True when this answer needed the Face ID lock open: a values or decisions tool hit it, or Claude said the
+    notes are locked. The web app then asks for Face ID right under the answer."""
+    if vault.unlocked_until() is not None:
+        return False
+    hit = any(call["tool"] in LOCKED_TOOLS and not call["ok"] for call in result["tool_calls"])
+    return hit or ("face id" in result["answer"].lower() and "lock" in result["answer"].lower())
+
+
 def reply(request: Request, asked: str, result: dict) -> dict:
     turn = conversation.add(asked, result["answer"], answer_title(result), result["waiting"])
     return {
+        "needs_unlock": needs_unlock(result),
         "ok": True,
         "id": turn["id"],
         "title": turn["title"],

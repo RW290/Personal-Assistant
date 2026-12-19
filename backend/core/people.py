@@ -262,8 +262,8 @@ def context(asked: str = "") -> str:
     if locked:
         return text + (
             f"\n\nThey have {len(all_notes)} private notes about these people, locked right now. If a question needs "
-            "them, say in one sentence that their notes are locked and they can unlock them with Face ID on the "
-            "Memory screen of the web app. Never guess what the notes say."
+            "them, say in one sentence that their notes are locked and the app will ask for "
+            "Face ID right below to unlock them. Never guess what the notes say."
         )
     readable = dict((note["id"], text_) for note, text_ in opened)
     if not shown_notes:

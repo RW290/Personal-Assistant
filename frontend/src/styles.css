@@ -1560,3 +1560,17 @@ button.small {
     animation: none;
   }
 }
+
+.in-chat-unlock .card {
+  margin: 4px 0 0;
+  box-shadow: none;
+}
+
+.unlock-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ok);
+  font-weight: 600;
+}

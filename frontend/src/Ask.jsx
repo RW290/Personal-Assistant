@@ -149,7 +149,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
     ask(text);
   }
 
-  async function ask(words) {
+  async function ask(words, speakIt = false) {
     const asked = words.trim();
     if (!asked) return;
     setBusy(true);
@@ -177,7 +177,7 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
         },
       ]);
       setText("");
-      if (talkingRef.current) sayAloud(body.message, true);
+      if (talkingRef.current || speakIt) sayAloud(body.message, talkingRef.current);
     } catch (e) {
       if (e instanceof SignedOutError) onSignedOut();
       else setError(e.message);
@@ -230,6 +230,12 @@ export default function Ask({ turns, setTurns, onSignedOut, onReview }) {
           </button>
         </div>
       </form>
+
+      {turns.length === 0 && !busy && (
+        <button className="secondary briefing-btn" onClick={() => ask("Brief me", true)}>
+          Brief me, out loud
+        </button>
+      )}
 
       {busy && (
         <div className="card progress-card">

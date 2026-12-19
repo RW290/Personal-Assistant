@@ -3,6 +3,7 @@ import { api, SignedOutError } from "./api.js";
 import { LoadingState, Spinner } from "./Loading.jsx";
 import { when } from "./when.js";
 import Vault from "./Vault.jsx";
+import { canRecord, useRecorder } from "./recorder.js";
 
 const Graph = lazy(() => import("./Graph.jsx"));
 
@@ -140,6 +141,7 @@ function Reflect({ entries, vault, onChanged, onError }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState("");
+  const mic = useRecorder((words) => setText((typed) => (typed.trim() ? `${typed.trim()} ${words}` : words)), onError);
   if (!entries || !vault) return null;
   const locked = entries.filter((entry) => entry.text === null).length;
 
@@ -176,11 +178,25 @@ function Reflect({ entries, vault, onChanged, onError }) {
         <form className="card ask" onSubmit={save}>
           <p className="muted">
             How was your day? It's kept encrypted, and the people, notes, memories and to-dos in it are proposed for
-            your tap.
+            your tap. Speak sends the recording to ElevenLabs to write it down; the keyboard's own dictation doesn't.
           </p>
           <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Today I…" />
           <div className="ask-actions">
-            <button className="primary" disabled={busy || !text.trim()}>
+            {canRecord && (
+              <button
+                type="button"
+                className={mic.recording ? "secondary recording" : "secondary"}
+                disabled={busy || mic.writing}
+                onClick={mic.toggle}
+              >
+                <span className="btn-content">
+                  {mic.writing && <Spinner size={15} />}
+                  {mic.recording && <span className="recording-dot" />}
+                  <span>{mic.writing ? "Writing it down…" : mic.recording ? "Stop" : "Speak"}</span>
+                </span>
+              </button>
+            )}
+            <button className="primary" disabled={busy || mic.recording || mic.writing || !text.trim()}>
               {busy ? "Reading it…" : "Save reflection"}
             </button>
           </div>

@@ -4,6 +4,7 @@ import Activity from "./Activity.jsx";
 import Approvals from "./Approvals.jsx";
 import Ask from "./Ask.jsx";
 import { LoadingState } from "./Loading.jsx";
+import Memory from "./Memory.jsx";
 import SignIn from "./SignIn.jsx";
 
 function ApprovalsIcon() {
@@ -32,10 +33,20 @@ function ActivityIcon() {
   );
 }
 
+function MemoryIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 14.4 7.2 16.9l.9-5.4-3.9-3.8 5.4-.8z" />
+      <path d="M8 21h8" />
+    </svg>
+  );
+}
+
 const SCREENS = [
   { id: "approvals", label: "Approvals", Icon: ApprovalsIcon },
   { id: "ask", label: "Ask", Icon: AskIcon },
   { id: "activity", label: "Activity", Icon: ActivityIcon },
+  { id: "memory", label: "Memory", Icon: MemoryIcon },
 ];
 
 function screenFromLink() {
@@ -89,6 +100,7 @@ export default function App() {
           <Ask turns={turns} setTurns={setTurns} onSignedOut={signedOut} onReview={() => setScreen("approvals")} />
         )}
         {screen === "activity" && <Activity onSignedOut={signedOut} />}
+        {screen === "memory" && <Memory onSignedOut={signedOut} />}
       </main>
 
       <nav className="nav" aria-label="Primary">

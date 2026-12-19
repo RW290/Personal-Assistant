@@ -8,11 +8,18 @@ from backend.core.config import DATABASE_URL
 
 MAX_MEMORIES = 100
 MAX_CHARACTERS = 300
+MAX_PINNED = 10
 Vector = list[float]
 
 
 def new_memory(text: str, now: dt.datetime | None) -> dict:
-    return {"id": secrets.token_hex(4), "time": now or dt.datetime.now(dt.timezone.utc), "text": text, "embedding": None}
+    return {
+        "id": secrets.token_hex(4),
+        "time": now or dt.datetime.now(dt.timezone.utc),
+        "text": text,
+        "embedding": None,
+        "pinned": False,
+    }
 
 
 class Memory:
@@ -40,6 +47,14 @@ class Memory:
                 if item["id"] == memory_id:
                     item["embedding"] = embedding
 
+    def set_pinned(self, memory_id: str, pinned: bool) -> bool:
+        with self.lock:
+            for item in self.items:
+                if item["id"] == memory_id:
+                    item["pinned"] = pinned
+                    return True
+        return False
+
     def delete(self, memory_id: str) -> bool:
         with self.lock:
             kept = [item for item in self.items if item["id"] != memory_id]
@@ -61,7 +76,8 @@ class PostgresMemory:
         item = new_memory(text, now)
         with db.connect(self.url) as connection:
             connection.execute(
-                "INSERT INTO memories (id, time, text, embedding) VALUES (%(id)s, %(time)s, %(text)s, %(embedding)s)",
+                "INSERT INTO memories (id, time, text, embedding, pinned) "
+                "VALUES (%(id)s, %(time)s, %(text)s, %(embedding)s, %(pinned)s)",
                 item,
             )
         return item
@@ -77,6 +93,10 @@ class PostgresMemory:
     def set_embedding(self, memory_id: str, embedding: Vector) -> None:
         with db.connect(self.url) as connection:
             connection.execute("UPDATE memories SET embedding = %s WHERE id = %s", [embedding, memory_id])
+
+    def set_pinned(self, memory_id: str, pinned: bool) -> bool:
+        with db.connect(self.url) as connection:
+            return connection.execute("UPDATE memories SET pinned = %s WHERE id = %s", [pinned, memory_id]).rowcount == 1
 
     def delete(self, memory_id: str) -> bool:
         with db.connect(self.url) as connection:

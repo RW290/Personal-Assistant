@@ -10,7 +10,8 @@
     "3d-force-graph": "^1.80.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "three-spritetext": "^1.10.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",

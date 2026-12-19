@@ -42,8 +42,22 @@ export function graphFrom(people, memories) {
   return { nodes, links };
 }
 
+export function only(data, kinds) {
+  const nodes = data.nodes.filter((node) => node.kind === "me" || kinds.has(node.kind === "locked" ? "note" : node.kind));
+  const kept = new Set(nodes.map((node) => node.id));
+  return { nodes, links: data.links.filter((link) => kept.has(link.source) && kept.has(link.target)) };
+}
+
+const KINDS = [
+  ["person", "people"],
+  ["memory", "memories"],
+  ["note", "notes"],
+];
+
 export default function Graph({ people, memories, onClose }) {
   const holder = useRef(null);
+  const drawn = useRef(null);
+  const [kinds, setKinds] = useState(() => new Set(["person", "memory", "note"]));
   const [picked, setPicked] = useState(null);
   const [problem, setProblem] = useState("");
 
@@ -52,10 +66,11 @@ export default function Graph({ people, memories, onClose }) {
     let gone = false;
     (async () => {
       try {
-        const [{ default: ForceGraph3D }, { UnrealBloomPass }, THREE] = await Promise.all([
+        const [{ default: ForceGraph3D }, { UnrealBloomPass }, THREE, { default: SpriteText }] = await Promise.all([
           import("3d-force-graph"),
           import("three/examples/jsm/postprocessing/UnrealBloomPass.js"),
           import("three"),
+          import("three-spritetext"),
         ]);
         if (gone || !holder.current) return;
         graph = new ForceGraph3D(holder.current)
@@ -68,6 +83,15 @@ export default function Graph({ people, memories, onClose }) {
           .nodeColor((node) => COLORS[node.kind])
           .nodeVal((node) => SIZES[node.kind])
           .nodeOpacity(0.95)
+          .nodeThreeObjectExtend(true)
+          .nodeThreeObject((node) => {
+            if (node.kind !== "person" && node.kind !== "me") return null;
+            const label = new SpriteText(node.name, node.kind === "me" ? 5 : 3.5, "#e6e9f5");
+            label.fontFace = "system-ui, -apple-system, sans-serif";
+            label.position.y = node.kind === "me" ? 11 : 8;
+            label.material.depthWrite = false;
+            return label;
+          })
           .nodeResolution(16)
           .linkColor((link) => (link.between ? "#7cc4ff" : "#3a4466"))
           .linkOpacity(0.5)
@@ -87,15 +111,30 @@ export default function Graph({ people, memories, onClose }) {
         graph.d3Force("charge").strength(-90);
         graph.controls().autoRotate = true;
         graph.controls().autoRotateSpeed = 0.6;
+        drawn.current = graph;
       } catch (e) {
         if (!gone) setProblem("The graph couldn't start on this device.");
       }
     })();
     return () => {
       gone = true;
+      drawn.current = null;
       graph?._destructor();
     };
   }, [people, memories]);
+
+  useEffect(() => {
+    drawn.current?.graphData(only(graphFrom(people, memories), kinds));
+  }, [kinds, people, memories]);
+
+  function flip(kind) {
+    setKinds((shown) => {
+      const next = new Set(shown);
+      if (next.has(kind)) next.delete(kind);
+      else next.add(kind);
+      return next;
+    });
+  }
 
   return (
     <div className="graph-overlay">
@@ -114,9 +153,16 @@ export default function Graph({ people, memories, onClose }) {
         </div>
       )}
       <div className="graph-legend">
-        <span style={{ color: COLORS.person }}>● people</span>
-        <span style={{ color: COLORS.memory }}>● memories</span>
-        <span style={{ color: COLORS.note }}>● notes</span>
+        {KINDS.map(([kind, label]) => (
+          <button
+            key={kind}
+            className={kinds.has(kind) ? "graph-chip" : "graph-chip off"}
+            style={{ color: COLORS[kind] }}
+            onClick={() => flip(kind)}
+          >
+            ● {label}
+          </button>
+        ))}
       </div>
     </div>
   );

@@ -68,6 +68,8 @@ CREATE TABLE IF NOT EXISTS people_notes (
     sealed text NOT NULL,
     time timestamptz NOT NULL
 );
+ALTER TABLE people ADD COLUMN IF NOT EXISTS embedding real[];
+ALTER TABLE people_notes ADD COLUMN IF NOT EXISTS embedding real[];
 CREATE TABLE IF NOT EXISTS reflections (
     id text PRIMARY KEY,
     time timestamptz NOT NULL,

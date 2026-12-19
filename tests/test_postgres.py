@@ -379,3 +379,22 @@ class TheBrakesOnPostgres(OnPostgres):
         self.brakes.add_spend("2026-12", 0.5)
         self.assertAlmostEqual(self.brakes.spent_in("2026-12"), 0.75)
         self.assertEqual(self.brakes.spent_in("2027-01"), 0.0)
+
+
+class PeopleVectorsOnPostgres(OnPostgres):
+    def setUp(self):
+        super().setUp()
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS people_notes, people_links, people")
+        self.store = PostgresPeople(URL)
+
+    def test_a_vector_is_kept_and_a_change_clears_it(self):
+        maya = self.store.add("Maya Okafor", "my sister")
+        note = self.store.add_note(maya["id"], "sealed")
+        self.store.set_embedding(maya["id"], [0.5, 0.25])
+        self.store.set_note_embedding(note["id"], [1.0, 0.0])
+
+        self.assertEqual(self.store.get(maya["id"])["embedding"], [0.5, 0.25])
+        self.assertEqual(self.store.list_notes()[0]["embedding"], [1.0, 0.0])
+        self.store.change(maya["id"], "Maya Okafor", "my older sister")
+        self.assertIsNone(self.store.get(maya["id"])["embedding"])

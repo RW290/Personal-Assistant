@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from backend.core import agent, recall
+from backend.core import agent, recall, safety
 from backend.core.action_log import ActionLog
 from backend.core.approvals import ApprovalQueue
 from backend.core.memory import memory
@@ -20,8 +20,6 @@ from tests import fake_calendar, fake_gmail, fake_tasks, fake_weather
 
 TIMEZONE = ZoneInfo("America/New_York")
 LOCATION = (40.7, -74.0)
-# Claude Haiku 5.5, dollars per million tokens: input, output, cache write, cache read.
-PRICES = {"input": 0.10, "output": 0.50, "cache_write": 0.125, "cache_read": 0.01}
 
 
 class Meter:
@@ -48,11 +46,12 @@ class Meter:
             "cache_write": usage.cache_creation_input_tokens or 0,
             "cache_read": usage.cache_read_input_tokens or 0,
         }
-        self.calls.append({"seconds": time.monotonic() - started, **tokens})
+        model = request.get("model", agent.AGENT_MODEL)
+        self.calls.append({"seconds": time.monotonic() - started, "model": model, "dollars": safety.cost(model, usage), **tokens})
         return response
 
     def cost(self, calls=None) -> float:
-        return sum(call[kind] * price for call in (calls or self.calls) for kind, price in PRICES.items()) / 1_000_000
+        return sum(call["dollars"] for call in (calls or self.calls))
 
 
 MADE_UP_VALUES = Values()

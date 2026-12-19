@@ -49,6 +49,8 @@ CREATE TABLE IF NOT EXISTS memories (
 );
 ALTER TABLE memories ADD COLUMN IF NOT EXISTS embedding real[];
 ALTER TABLE memories ADD COLUMN IF NOT EXISTS pinned boolean NOT NULL DEFAULT false;
+ALTER TABLE memories ADD COLUMN IF NOT EXISTS search tsvector GENERATED ALWAYS AS (to_tsvector('english', text)) STORED;
+CREATE INDEX IF NOT EXISTS memories_search ON memories USING gin (search);
 CREATE TABLE IF NOT EXISTS people (
     id text PRIMARY KEY,
     name text NOT NULL,
@@ -143,3 +145,22 @@ def connect(url: str) -> psycopg.Connection:
 def create_tables(url: str) -> None:
     with connect(url) as connection:
         connection.execute(TABLES)
+
+
+# pgvector stores embeddings as a vector type with distance operators (<=> is cosine distance). The column has no
+# fixed size, so any embedding model works; with at most 100 memories an exact scan is faster than an index.
+VECTORS = """
+CREATE EXTENSION IF NOT EXISTS vector;
+ALTER TABLE memories ADD COLUMN IF NOT EXISTS embedding_v vector;
+UPDATE memories SET embedding_v = embedding::vector WHERE embedding IS NOT NULL AND embedding_v IS NULL;
+"""
+
+
+def add_vectors(url: str) -> bool:
+    """Turns on pgvector. False when the database doesn't offer it; search then runs in Python instead."""
+    try:
+        with connect(url) as connection:
+            connection.execute(VECTORS)
+        return True
+    except psycopg.Error:
+        return False

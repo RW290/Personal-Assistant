@@ -52,6 +52,8 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
 OPENAI_BASE_URL = _https_address("OPENAI_BASE_URL", "https://api.openai.com/v1")
 EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "").strip() or "text-embedding-3-small"
+# Claude reorders the hybrid search's best memories before they're sent: one small Haiku call per request.
+RERANK = os.environ.get("RERANK", "").strip().lower() == "on"
 
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()

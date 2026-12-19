@@ -164,7 +164,7 @@ def build_memory_context(remembered: list[dict], total: int, local_tz) -> str:
     return f"What they have asked you to remember, oldest first, as [id] day saved: fact.\n{lines}"
 
 
-def ask_model(client, system: list, messages: list, container: str | None = None):
+def ask_model(client, system: list, messages: list, container: str | None = None, tools: list | None = None):
     # A reply cut off at the token limit is never used: ask once more with a higher limit.
     for max_tokens in (MAX_TOKENS, RETRY_MAX_TOKENS):
         try:
@@ -177,7 +177,7 @@ def ask_model(client, system: list, messages: list, container: str | None = None
                 max_tokens=max_tokens,
                 output_config={"effort": "low"},
                 system=system,
-                tools=TOOL_DEFINITIONS,
+                tools=TOOL_DEFINITIONS if tools is None else tools,
                 messages=messages,
                 **({"container": container} if container else {}),
             )

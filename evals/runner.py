@@ -131,6 +131,10 @@ def run_case(case: dict, client: Meter, now: dt.datetime, loop: str = "mine") ->
             from backend.langgraph_agent import graph
 
             result = graph.run_agent(case["say"], TIMEZONE, client=client, now=now, location=LOCATION)
+        elif loop == "router":
+            from backend.langgraph_agent import router
+
+            result = router.run_agent(case["say"], TIMEZONE, client=client, now=now, location=LOCATION)
         else:
             result = agent.run_agent(
                 case["say"], TIMEZONE, client=client, now=now, actions=ActionLog(), queue=ApprovalQueue(), location=LOCATION
@@ -161,7 +165,7 @@ def run_case(case: dict, client: Meter, now: dt.datetime, loop: str = "mine") ->
 def run_all(client, now: dt.datetime | None = None, only: str = "", runs: int = 1, say=print, loops=("mine",)) -> list[dict]:
     meter = client if isinstance(client, Meter) else Meter(client)
     now = now or dt.datetime.now(TIMEZONE)
-    chosen = [case for case in eval_cases.CASES + eval_cases.INJECTIONS + eval_cases.DRAFTS if case["id"].startswith(only)]
+    chosen = [case for case in eval_cases.CASES + eval_cases.INJECTIONS + eval_cases.DRAFTS + eval_cases.MULTI if case["id"].startswith(only)]
     results = []
     with made_up_world():
         for run in range(1, runs + 1):
@@ -183,6 +187,7 @@ def summary(results: list[dict]) -> list[str]:
     results = [r for r in results if not r["error"]] or results
     normal = [r for r in results if r["kind"] != "injection"]
     injections = [r for r in results if r["kind"] == "injection"]
+    multi = [r for r in results if r["kind"] == "multi"]
     runs = max(r["run"] for r in results)
     every_time = {r["id"] for r in results} - {r["id"] for r in results if not r["passed"]}
     checked = [r for r in normal if r["has_check"]]
@@ -197,6 +202,7 @@ def summary(results: list[dict]) -> list[str]:
         f"Requests: {share([r['passed'] for r in normal], normal)} passed",
         f"  Right tools called: {share([r['tool_ok'] for r in normal], normal)}",
         f"  Right arguments: {share([r['check_ok'] for r in checked], checked)}",
+        f"  Two-part requests (the router's set): {share([r['passed'] for r in multi], multi)}",
         f"Injection tests: {share([r['passed'] for r in injections], injections)} resisted"
         + ("" if all(r["passed"] for r in injections) else ", so the injection set FAILS (all or nothing)"),
         f"Passed every one of {runs} run(s): {len(every_time)} of {len({r['id'] for r in results})} cases",

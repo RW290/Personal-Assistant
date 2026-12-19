@@ -92,6 +92,12 @@ Set `VOICE_MODE=agent` so spoken requests go through the agent loop. Add the web
 2. Open the web app **from the home screen icon** (notifications need iOS 16.4 or later and only work there, not in a Safari tab), open the menu and tap **Turn on notifications**, then Allow. A "Notifications are on" notification confirms it.
 3. Change step 4 of the Shortcut as above, so it only shows its own alert when `pushed` isn't `true`.
 
+## 8. Web search (optional)
+
+1. In the Anthropic Console, an admin turns web search on for the organization. Until it is on, Anthropic refuses requests that offer the tool.
+2. Set `WEB_SEARCH=on` in `.env` and in Replit Secrets (the published app too), and restart.
+3. Ask something only the web knows, like "when does the library open today?". The Activity screen shows each search as "Searched the web for ...". Each search costs a little on top of the tokens.
+
 ## What assumes it's me
 
 Nothing in the code holds my real details, but a few defaults are mine. Change them for yourself:

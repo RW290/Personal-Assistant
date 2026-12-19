@@ -15,6 +15,7 @@ from langgraph.types import Command, interrupt
 from backend.core import agent
 from backend.core import people as people_memory
 from backend.core.recall import relevant
+from backend.tools import web_search_tool
 
 
 class State(TypedDict, total=False):
@@ -25,6 +26,8 @@ class State(TypedDict, total=False):
     answer: str
     waiting: list
     result: str
+    container: str
+    paused: bool
 
 
 def as_dicts(content) -> list[dict]:
@@ -51,18 +54,31 @@ def build(client, local_tz: ZoneInfo, now: dt.datetime, location=None, checkpoin
         rounds = state.get("rounds", 0) + 1
         if rounds > agent.MAX_ROUNDS:
             raise agent.AgentError("too_many_rounds", f"Stopped after {agent.MAX_ROUNDS} rounds without a final answer.")
-        response = agent.ask_model(client, system(state["request"]), state["messages"])
+        response = agent.ask_model(client, system(state["request"]), state["messages"], state.get("container"))
         if response.stop_reason == "refusal":
             raise agent.AgentError("refused", "Claude declined this request.")
-        update = {"rounds": rounds, "messages": state["messages"] + [{"role": "assistant", "content": as_dicts(response.content)}]}
+        update = {
+            "rounds": rounds,
+            "messages": state["messages"] + [{"role": "assistant", "content": as_dicts(response.content)}],
+            "paused": response.stop_reason == "pause_turn",
+            "container": getattr(getattr(response, "container", None), "id", None) or state.get("container"),
+            "tool_calls": state.get("tool_calls", []) + [
+                {"tool": "web_search", "arguments": {"query": search["query"]}, "ok": search["error"] is None}
+                for search in web_search_tool.searches(response.content)
+            ],
+        }
+        if update["paused"]:
+            return update
         if not any(block.type == "tool_use" for block in response.content):
-            answer = "\n".join(block.text for block in response.content if block.type == "text").strip()
+            answer = agent.answer_text(response.content)
             if not answer:
                 raise agent.AgentError("empty_answer", "Claude finished without saying anything.")
             update["answer"] = answer
         return update
 
     def after_model(state: State) -> str:
+        if state.get("paused"):
+            return "model"
         return END if state.get("answer") else "tools"
 
     def run_tools(state: State) -> dict:
@@ -99,7 +115,7 @@ def build(client, local_tz: ZoneInfo, now: dt.datetime, location=None, checkpoin
     graph.add_node("tools", run_tools)
     graph.add_node("approve", approve)
     graph.add_edge(START, "model")
-    graph.add_conditional_edges("model", after_model, ["tools", END])
+    graph.add_conditional_edges("model", after_model, ["model", "tools", END])
     graph.add_conditional_edges("tools", after_tools, ["model", "approve"])
     graph.add_edge("approve", END)
     return graph.compile(checkpointer=checkpointer or InMemorySaver())

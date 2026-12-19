@@ -68,6 +68,11 @@ CREATE TABLE IF NOT EXISTS people_notes (
     sealed text NOT NULL,
     time timestamptz NOT NULL
 );
+CREATE TABLE IF NOT EXISTS reflections (
+    id text PRIMARY KEY,
+    time timestamptz NOT NULL,
+    sealed text NOT NULL
+);
 CREATE TABLE IF NOT EXISTS vault (
     id integer PRIMARY KEY CHECK (id = 1),
     public_key text NOT NULL,

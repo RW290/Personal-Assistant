@@ -299,6 +299,25 @@ class TheLockOnPostgres(unittest.TestCase):
 
 
 @unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class ReflectionsOnPostgres(unittest.TestCase):
+    def test_a_reflection_is_kept_only_scrambled_and_can_be_forgotten(self):
+        from backend.core.reflections import PostgresReflections
+        from backend.core.vault import MemorySetupStore, Vault, new_salt
+
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS reflections")
+        lock = Vault(MemorySetupStore())
+        lock.set_up(os.urandom(32), "cred-1", new_salt())
+        saved = PostgresReflections(URL).add(lock.seal("A made-up day at the lake"))
+        (kept,) = PostgresReflections(URL).list()
+        self.assertEqual(lock.read(kept["sealed"]), "A made-up day at the lake")
+        with db.connect(URL) as connection:
+            self.assertNotIn("lake", str(connection.execute("SELECT * FROM reflections").fetchall()))
+        self.assertTrue(PostgresReflections(URL).delete(saved["id"]))
+        self.assertEqual(PostgresReflections(URL).list(), [])
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
 class LangGraphOnPostgres(unittest.TestCase):
     def test_a_paused_write_is_resumed_by_a_new_graph_after_a_restart(self):
         from zoneinfo import ZoneInfo

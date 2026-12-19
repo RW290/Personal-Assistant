@@ -50,6 +50,9 @@ export const api = {
   vaultUnlock: (body) => post("/api/vault/unlock", body),
   vaultLock: () => post("/api/vault/lock"),
   vaultMinutes: (minutes) => post("/api/vault/minutes", { minutes }),
+  reflections: () => request("/api/reflections"),
+  reflect: (text) => post("/api/reflections", { text, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+  forgetReflection: (id) => post(`/api/reflections/${id}/forget`),
   conversation: () => request("/api/conversation"),
   newConversation: () => post("/api/conversation/clear"),
 };

@@ -1,6 +1,7 @@
 """The web app's server side: sign-in, the approval routes, and serving the built React app (frontend/dist) at /app."""
 import hashlib
 import hmac
+import datetime as dt
 import time
 from pathlib import Path
 
@@ -14,8 +15,10 @@ from backend.core.approvals import AlreadyDecided, Approval, NotFound, Status, a
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import conversation
 from backend.core.memory import MAX_PINNED, memory
+from backend.core import reflections as reflecting
 from backend.core.people import people
 from backend.core.replies import replies
+from backend.services.task_parser import DEFAULT_TIMEZONE, get_timezone
 from backend.core.vault import MINUTES_ALLOWED, VaultError, new_salt, unb64, vault
 
 SESSION_COOKIE = "assistant_session"
@@ -272,6 +275,42 @@ def show_conversation() -> list[dict]:
 def clear_conversation() -> list:
     conversation.clear()
     return []
+
+
+class Reflection(BaseModel):
+    text: str
+    timezone: str = DEFAULT_TIMEZONE
+
+
+@router.get("/reflections")
+def list_reflections() -> list[dict]:
+    return [{"id": item["id"], "time": item["time"].isoformat(), "text": vault.read(item["sealed"])}
+            for item in reflecting.reflections.list()]
+
+
+@router.post("/reflections")
+def add_reflection(body: Reflection) -> dict:
+    local_tz = get_timezone(body.timezone)
+    if local_tz is None:
+        raise HTTPException(400, f"Unknown time zone {body.timezone!r}.")
+    try:
+        saved = reflecting.save(body.text)
+    except reflecting.ReflectionError as error:
+        raise HTTPException(400, str(error)) from error
+    now = dt.datetime.now(local_tz)
+    try:
+        found = reflecting.find(body.text, now.date())
+    except reflecting.ReflectionError as error:
+        return {"id": saved["id"], "proposed": 0, "skipped": [], "problem": str(error)}
+    queued, skipped = reflecting.propose(found, TOOLS_BY_NAME, approvals, local_tz, now)
+    return {"id": saved["id"], "proposed": len(queued), "skipped": skipped, "problem": ""}
+
+
+@router.post("/reflections/{reflection_id}/forget")
+def forget_reflection(reflection_id: str) -> dict:
+    if not reflecting.reflections.delete(reflection_id):
+        raise HTTPException(404, "No such reflection.")
+    return {"forgotten": reflection_id}
 
 
 @router.post("/approvals/{approval_id}/approve")

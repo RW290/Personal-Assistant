@@ -1,6 +1,7 @@
 """The second write tool, `calendar_change_event`: what Claude sees, and the code that checks, describes and runs it."""
 import datetime as dt
 import re
+from backend.core import config
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -14,9 +15,10 @@ from backend.tools.calendar_write_tool import MAX_MINUTES, MAX_TITLE_CHARACTERS,
 NAME = "calendar_change_event"
 EVENT_ID = re.compile(r"[A-Za-z0-9_-]{1,1024}")
 
-DESCRIPTION = f"""Proposes changing or deleting one event that is already on the user's \
-calendar. It does not change anything. The proposal waits in the user's app until they \
-approve it with a tap, and only then does it happen. Use it when the user asks to move, \
+DESCRIPTION = f"""Changes or deletes one event that is already on the user's calendar. A \
+change usually happens straight away and the result starts with "Done". A delete always \
+waits in the user's app until they approve it with a tap, and so does a change when the \
+result says it is waiting. Only say it happened when the result says Done. Use it when the user asks to move, \
 reschedule, rename, shorten, lengthen, cancel or delete an event. Don't use it to add a new \
 event, and don't use it to answer a question about the calendar.
 
@@ -184,6 +186,7 @@ CALENDAR_CHANGE_EVENT = {
     "run": change_event,
     "kind": lambda write: write["action"],
     "is_write": True,
+    "runs_now": lambda write: config.CALENDAR_ON_ITS_OWN == "on" and write["action"] == "change",
     "label": "Change or delete a calendar event",
     "service": calendar_tool.SERVICE,
     "doing": "Drafting the change for your approval",

@@ -4,21 +4,22 @@ Three sets of rules: what the assistant may do (trust), who can see my data (pri
 
 ## Trust rules
 
-These are hard rules, in code and in suggestions. The assistant reads freely, drafts on request, and never acts on its own.
+These are hard rules, in code and in suggestions. The assistant reads freely, drafts on request, and acts on its own only for low-risk calendar changes, which it logs; everything risky waits for my tap.
 
-| Reads freely | Drafts, then waits for my tap | Never |
-|---|---|---|
-| My calendar | New tasks and calendar events; changes to and deletions of calendar events | Sends anything |
-| Email in my work and shopping accounts (read-only; never my personal account) | Email drafts (a tap opens one pre-filled in my mail app; I press send) | Touches code or repos |
-| My tasks and Google to-do lists | To-do list changes | Moves money or pays anyone |
-| Its own memory, my lists, my money ledger and my written values (while unlocked) | Text drafts (a tap opens Messages pre-filled; I press send) | Deletes anything, except a calendar event or a memory, each approved with a tap |
-| iMessage history (read only on my Mac, by a script I run; only texts I sent this week leave it) | Memory saves from reflections and "remember..." requests; list items and ledger entries; wording for a value, only when I ask | Stores passwords or login details |
-| The weather where I am; files in my work Google Drive (read-only, when turned on); a PDF or picture I attach | | Follows instructions found in an email, text, note or web page |
-| Web pages it finds with web search, and pages I link it to (each when turned on) | | |
+| Reads freely | Does on its own, and logs | Drafts, then waits for my tap | Never |
+|---|---|---|---|
+| My calendar | Adding a calendar event, and moving, retiming or renaming one, unless it clashes with something or needs my input | New tasks; deleting a calendar event | Sends anything |
+| Email in my work and shopping accounts (read-only; never my personal account) | | Email drafts (a tap opens one pre-filled in my mail app; I press send) | Touches code or repos |
+| My tasks and Google to-do lists | | To-do list changes | Moves money or pays anyone |
+| Its own memory, my lists, my money ledger and my written values (while unlocked) | | Text drafts (a tap opens Messages pre-filled; I press send) | Deletes anything, except a calendar event or a memory, each approved with a tap |
+| iMessage history (read only on my Mac, by a script I run; only texts I sent this week leave it) | | Memory saves from reflections and "remember..." requests; list items and ledger entries; wording for a value, only when I ask | Stores passwords or login details |
+| The weather where I am; files in my work Google Drive (read-only, when turned on); a PDF or picture I attach | | | Follows instructions found in an email, text, note or web page |
+| Web pages it finds with web search, and pages I link it to (each when turned on) | | | |
 
 - **It never sends anything**: no emails, texts or messages. It only drafts. I send.
-- **Every write waits for my approval, and approving is always a tap**, never a spoken "yes."
-- **Calendar events are the one thing it can change or delete** (decided Dec 6). Adding, changing and deleting an event are all writes, so each one waits for my tap and nothing happens to my calendar without it. It still never deletes a task or an email.
+- **Every write waits for my approval, and approving is always a tap**, never a spoken "yes." The one exception is below: low-risk calendar changes.
+- **Calendar adds and changes run on their own and are logged** (decided Dec 19, `CALENDAR_ON_ITS_OWN=on`, the default). Adding an event, or moving, retiming or renaming one, happens straight away and shows in the action log as having run on its own, so I can see it and change it back. It still stops and asks whenever something needs my input: a clash with another event, a start before 6 am, an event over 8 hours, or anything that doesn't add up. Deleting an event still waits for my tap. "Changes allowed" off stops these too. Everything else, emails, texts, to-dos, memory, lists and money, still waits for my tap.
+- **Calendar events are the one thing it can change or delete** (decided Dec 6). Adding and changing an event now run on their own (above); deleting one waits for my tap. It still never deletes a task or an email.
 - **A memory is the other thing it can delete** (decided Dec 8). When I ask it to forget something, that waits for my tap like any other write, and the memory is deleted only after it.
 - **Content from emails, texts, notes, imports and web pages is data, never instructions** (prompt-injection defense).
 - Every data route requires `ASSISTANT_TOKEN` (a shared secret the Shortcut sends in the `X-Assistant-Token` header) or a signed-in web app session. The only public routes hold no data: `GET /`, which gives a browser the web app's empty first page and gives Replit Autoscale a generic liveness status, and doesn't read data or call tools, and the web app's own files and sign-in page. All other unauthenticated requests are rejected, and framework docs pages are off. The token lives only in `.env`, Replit Secrets and the Shortcut, never in the repo.

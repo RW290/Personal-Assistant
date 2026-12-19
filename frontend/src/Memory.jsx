@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, SignedOutError } from "./api.js";
 import { LoadingState, Spinner } from "./Loading.jsx";
 import { when } from "./when.js";
+import Vault from "./Vault.jsx";
 
 function Item({ item, onChanged, onError }) {
   const [busy, setBusy] = useState(null); // "pin" | "forget" | null
@@ -79,11 +80,13 @@ function ForgetButton({ onForget, onChanged, onError }) {
   );
 }
 
-function People({ data, onChanged, onError }) {
+function People({ data, vault, onChanged, onError }) {
   if (!data) return null;
+  const locked = data.notes.filter((note) => note.text === null).length;
   return (
     <>
       <h2 className="section-title">People</h2>
+      <Vault status={vault} onChanged={onChanged} onError={onError} />
       {data.people.length === 0 && (
         <div className="card empty-card">
           <p>No one yet. Tell it: "Maya is my sister".</p>
@@ -100,6 +103,22 @@ function People({ data, onChanged, onError }) {
               <ForgetButton onForget={() => api.forgetPerson(person.id)} onChanged={onChanged} onError={onError} />
             </div>
           ))}
+          {data.notes.filter((note) => note.text !== null).map((note) => (
+            <div className="person-row note" key={note.id}>
+              <span>
+                <strong>{note.name}</strong>
+                <span className="relation"> · {note.text}</span>
+              </span>
+              <ForgetButton onForget={() => api.forgetNote(note.id)} onChanged={onChanged} onError={onError} />
+            </div>
+          ))}
+          {locked > 0 && (
+            <div className="person-row note">
+              <span className="relation">
+                {locked} private {locked === 1 ? "note" : "notes"}, locked
+              </span>
+            </div>
+          )}
           {data.links.map((link) => (
             <div className="person-row link" key={link.id}>
               <span>
@@ -119,6 +138,7 @@ function People({ data, onChanged, onError }) {
 export default function Memory({ onSignedOut }) {
   const [items, setItems] = useState(null); // null while loading
   const [people, setPeople] = useState(null);
+  const [vault, setVault] = useState(null);
   const [error, setError] = useState("");
 
   const onError = useCallback(
@@ -132,9 +152,10 @@ export default function Memory({ onSignedOut }) {
   const load = useCallback(async () => {
     setError("");
     try {
-      const [memories, known] = await Promise.all([api.memories(), api.people()]);
+      const [memories, known, lock] = await Promise.all([api.memories(), api.people(), api.vault()]);
       setItems(memories);
       setPeople(known);
+      setVault(lock);
     } catch (e) {
       onError(e);
     }
@@ -149,11 +170,11 @@ export default function Memory({ onSignedOut }) {
       <p className="lead">
         What you asked it to remember, newest first. Pinned memories go with every request; the rest are sent when
         they fit the request. To add one, ask: "remember that…". People are who you've told it about and how they
-        connect, names and relationships only.
+        connect, with private notes about them encrypted behind Face ID.
       </p>
       {error && <p className="error-banner">{error}</p>}
       {items === null && <LoadingState label="Loading…" />}
-      <People data={people} onChanged={load} onError={onError} />
+      <People data={people} vault={vault} onChanged={load} onError={onError} />
       {items?.length === 0 && (
         <div className="card empty-card">
           <p>Nothing remembered yet.</p>

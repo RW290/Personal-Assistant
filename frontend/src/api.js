@@ -44,6 +44,12 @@ export const api = {
   people: () => request("/api/people"),
   forgetPerson: (id) => post(`/api/people/${id}/forget`),
   forgetLink: (id) => post(`/api/people/links/${id}/forget`),
+  forgetNote: (id) => post(`/api/people/notes/${id}/forget`),
+  vault: () => request("/api/vault"),
+  vaultSetup: (body) => post("/api/vault/setup", body),
+  vaultUnlock: (body) => post("/api/vault/unlock", body),
+  vaultLock: () => post("/api/vault/lock"),
+  vaultMinutes: (minutes) => post("/api/vault/minutes", { minutes }),
   conversation: () => request("/api/conversation"),
   newConversation: () => post("/api/conversation/clear"),
 };

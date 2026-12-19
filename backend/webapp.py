@@ -16,6 +16,7 @@ from backend.core.conversation import conversation
 from backend.core.memory import MAX_PINNED, memory
 from backend.core.people import people
 from backend.core.replies import replies
+from backend.core.vault import MINUTES_ALLOWED, VaultError, new_salt, unb64, vault
 
 SESSION_COOKIE = "assistant_session"
 SESSION_SECONDS = 14 * 24 * 3600  # two weeks; Face ID passkeys in Milestone 4 make this shorter
@@ -71,11 +72,14 @@ def me():
 
 class ShownApproval(Approval):
     kind: str  # add, change, delete, remember or forget: worked out by code, and it picks the card's color
+    preview: str | None = None  # a private note's text, only while it is unlocked
 
 
 def shown(item: Approval) -> ShownApproval:
     tool = TOOLS_BY_NAME.get(item.tool)
-    return ShownApproval(**item.model_dump(), kind=tool["kind"](item.arguments) if tool else "change")
+    kind = tool["kind"](item.arguments) if tool else "change"
+    preview = tool["reveal"](item.arguments) if tool and "reveal" in tool else None
+    return ShownApproval(**item.model_dump(), kind=kind, preview=preview)
 
 
 @router.get("/approvals")
@@ -140,6 +144,12 @@ def list_people() -> dict:
     by_id = {person["id"]: person for person in everyone}
     return {
         "people": [{"id": p["id"], "name": p["name"], "relation": p["relation"]} for p in everyone],
+        "notes": [
+            {"id": note["id"], "name": by_id[note["person_id"]]["name"], "text": vault.read(note["sealed"]),
+             "time": note["time"].isoformat()}
+            for note in people.list_notes()
+            if note["person_id"] in by_id
+        ],
         "links": [
             {"id": link["id"], "names": [by_id[link["a"]]["name"], by_id[link["b"]]["name"]], "relation": link["relation"]}
             for link in people.list_links()
@@ -179,6 +189,69 @@ def forget_link(link_id: str) -> dict:
         raise HTTPException(404, "No such link.")
     log_tap("Forget a link between two people", {"action": "unlink", "link_id": link_id})
     return {"forgotten": link_id}
+
+
+@router.post("/people/notes/{note_id}/forget")
+def forget_note(note_id: str) -> dict:
+    if not people.forget_note(note_id):
+        raise HTTPException(404, "No such note.")
+    log_tap("Forget a private note", {"action": "forget_note", "note_id": note_id})
+    return {"forgotten": note_id}
+
+
+@router.get("/vault")
+def vault_status() -> dict:
+    status = vault.status()
+    return {**status, "salt": status["salt"] or new_salt(), "minutes_allowed": list(MINUTES_ALLOWED)}
+
+
+class VaultSetup(BaseModel):
+    prf: str
+    credential_id: str
+    salt: str
+
+
+class VaultUnlock(BaseModel):
+    prf: str = ""
+    recovery_key: str = ""
+
+
+class VaultMinutes(BaseModel):
+    minutes: int
+
+
+def vault_call(call):
+    try:
+        return call()
+    except VaultError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@router.post("/vault/setup")
+def vault_setup(body: VaultSetup) -> dict:
+    recovery = vault_call(lambda: vault.set_up(unb64(body.prf), body.credential_id, body.salt))
+    return {**vault.status(), "recovery_key": recovery}
+
+
+@router.post("/vault/unlock")
+def vault_unlock(body: VaultUnlock) -> dict:
+    if body.prf:
+        vault_call(lambda: vault.unlock(prf_secret=unb64(body.prf)))
+    else:
+        vault_call(lambda: vault.unlock(recovery=body.recovery_key))
+    return vault.status()
+
+
+@router.post("/vault/lock")
+def vault_lock() -> dict:
+    vault.lock()
+    return vault.status()
+
+
+@router.post("/vault/minutes")
+def vault_minutes(body: VaultMinutes) -> dict:
+    vault_call(lambda: vault.set_minutes(body.minutes))
+    return vault.status()
 
 
 @router.get("/replies")

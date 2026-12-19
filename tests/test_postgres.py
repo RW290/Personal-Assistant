@@ -267,5 +267,32 @@ class PinnedOnPostgres(OnPostgres):
 class ThePeopleOnPostgres(test_people.TheStore, unittest.TestCase):
     def new_store(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS people_links, people")
+            connection.execute("DROP TABLE IF EXISTS people_notes, people_links, people")
         return PostgresPeople(URL)
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class TheLockOnPostgres(unittest.TestCase):
+    def test_the_lock_survives_a_restart_and_the_database_holds_only_scrambled_notes(self):
+        import os
+        from backend.core.vault import PostgresSetupStore, Vault, new_salt
+
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS vault, people_notes, people_links, people")
+        secret = os.urandom(32)
+        store, people_store = PostgresSetupStore(URL), PostgresPeople(URL)
+        first = Vault(store)
+        first.set_up(secret, "cred-1", new_salt())
+        maya = people_store.add("Maya Okafor", "my sister")
+        people_store.add_note(maya["id"], first.seal("A made-up private note"))
+
+        again = Vault(PostgresSetupStore(URL))
+        (kept,) = PostgresPeople(URL).list_notes()
+        self.assertIsNone(again.read(kept["sealed"]))
+        again.unlock(prf_secret=secret)
+        self.assertEqual(again.read(kept["sealed"]), "A made-up private note")
+        with db.connect(URL) as connection:
+            dump = str(connection.execute("SELECT * FROM vault").fetchall() + connection.execute("SELECT * FROM people_notes").fetchall())
+        self.assertNotIn("made-up private note", dump)
+        people_store.forget(maya["id"])
+        self.assertEqual(PostgresPeople(URL).list_notes(), [])

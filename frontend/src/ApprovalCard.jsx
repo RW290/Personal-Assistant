@@ -80,6 +80,9 @@ export default function ApprovalCard({ item, onDecide }) {
         <h3 className="section-label">Proposed</h3>
         <p className="proposal">{isText ? "A text for you to send" : isDraft ? "An email for you to send" : item.summary}</p>
         {isText ? <TextPreview draft={item.arguments} /> : isDraft && <DraftPreview draft={item.arguments} />}
+        {item.arguments?.sealed && (
+          <p className="draft-body">{item.preview ?? "Encrypted. Unlock on the Memory screen to read it here."}</p>
+        )}
       </div>
 
       <h3 className="section-label">You asked</h3>

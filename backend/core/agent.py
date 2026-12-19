@@ -23,6 +23,7 @@ MAX_ROUNDS = 5
 MAX_EARLIER_TURNS = 6
 TURNS_SEARCHED = 2
 MAX_CARDS = 20
+SENSITIVE_REQUEST = "(a private note about someone: kept only encrypted)"
 MAX_TOKENS = 1024
 RETRY_MAX_TOKENS = 4096
 DAYS_LISTED = 14
@@ -366,6 +367,9 @@ def run_agent(
             problem, content, write = run_tool(call, local_tz, now, location)
             duration_ms = round((time.monotonic() - started) * 1000)
             reason = str(call.input.get("reason", ""))
+            sensitive = TOOLS_BY_NAME.get(call.name, {}).get("sensitive", lambda arguments: False)(call.input)
+            kept_request = SENSITIVE_REQUEST if sensitive else request
+            kept_arguments = {"action": call.input.get("action"), "kept": "encrypted"} if sensitive else call.input
             if write is not None:
                 item = queue.add(
                     summary=content,
@@ -380,7 +384,7 @@ def run_agent(
                             if done["ok"] and not TOOLS_BY_NAME[done["tool"]]["is_write"]
                         )
                     ),
-                    request=request,
+                    request=kept_request,
                     request_id=request_id,
                 )
                 waiting.append(item)
@@ -388,9 +392,9 @@ def run_agent(
             # The action log holds content, so it lives apart from the server log, which gets numbers and codes only.
             actions.add(
                 request_id=request_id,
-                request=request,
+                request=kept_request,
                 tool=call.name,
-                arguments=call.input,
+                arguments=kept_arguments,
                 reason=reason,
                 ok=not problem,
                 error=content if problem else None,

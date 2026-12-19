@@ -322,6 +322,7 @@ class Import(BaseModel):
     source: str
     notes: list[dict] = []
     export: object = None
+    texts: list[dict] = []
     timezone: str = DEFAULT_TIMEZONE
 
 
@@ -336,8 +337,10 @@ def run_import(body: Import) -> dict:
             queued, skipped = importing.import_notes(body.notes, TOOLS_BY_NAME, approvals, local_tz, now)
         elif body.source == "instagram":
             queued, skipped = importing.import_instagram(body.export, TOOLS_BY_NAME, approvals, local_tz, now)
+        elif body.source == "texts":
+            queued, skipped = importing.import_texts(body.texts, TOOLS_BY_NAME, approvals, local_tz, now)
         else:
-            raise HTTPException(400, "source is notes or instagram.")
+            raise HTTPException(400, "source is notes, instagram or texts.")
     except importing.ImportFailed as error:
         raise HTTPException(400, str(error)) from error
     return {"proposed": len(queued), "skipped": skipped}

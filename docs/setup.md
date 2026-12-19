@@ -115,6 +115,7 @@ Set `VOICE_MODE=agent` so spoken requests go through the agent loop. Add the web
 
 - **Apple Notes**, on your Mac: `python scripts/import_notes.py "Folder name" --server https://<your-app>`. macOS asks once to let Terminal control Notes. It reads only the folders you name, 50 notes at a time, and each thing found waits in Approvals.
 - **Instagram saved posts**: in Instagram, request "Download your information" in **JSON** format, unzip it, then run `python scripts/import_instagram.py path/to/your_instagram_activity/saved/saved_posts.json --server https://<your-app>`. Each saved post waits in Approvals as a saved page.
+- **Promises in your texts**, on your Mac: give Terminal Full Disk Access (System Settings > Privacy & Security), then run `python scripts/read_imessages.py --server https://<your-app>` (`--dry-run` only counts). It reads the texts you sent in the last 7 days, read-only, and each promise it finds waits in Approvals as a to-do.
 
 ## 12. Talk it through (optional)
 

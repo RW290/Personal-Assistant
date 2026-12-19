@@ -24,7 +24,7 @@
 - **Save from the web**: "save this page" with a link reads the page and keeps the link with a one-line summary, after my tap.
 - **Help with decisions**: reasons with the values, principles and exceptions I wrote down, kept encrypted, and says when they conflict.
 - **Talk it through**: a live spoken conversation about something personal, with a short summary kept, after my tap, as a private note on that person.
-- **Imports**: brings in my Apple Notes and Instagram saved posts, with each thing it finds waiting for my tap.
+- **Imports**: brings in my Apple Notes and Instagram saved posts, and finds promises in texts I sent (read on my Mac), with each thing it finds waiting for my tap.
 - **Morning briefing**: a short summary when I ask for it: the weather where I am, today's calendar and, later, open commitments.
 
 I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, drafting an email or a text for me to send, keeping my to-do lists, remembering what I tell it and who the people in my life are, finding what I said I'd do in email I sent, a briefing with the weather, today's calendar and those promises, typed reflections kept encrypted with what's in them proposed for my tap, lists and a money ledger, web search, saving pages and help with decisions from my own values are built; the rest is on the way.

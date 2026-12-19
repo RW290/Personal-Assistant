@@ -6,10 +6,15 @@ from zoneinfo import ZoneInfo
 import anthropic
 import httpx
 
+from backend.core.action_log import ActionLog
+from backend.core.approvals import ApprovalQueue
 from backend.langgraph_agent import router
 from tests import fake_calendar
 from tests.fake_model import FakeModel, _Parsed, answer, tool_call
-from tests.test_langgraph_agent import DINNER, FRIDAY
+
+FRIDAY = {"start_date": "2026-03-06", "end_date": "2026-03-06", "reason": "The user asked about Friday."}
+DINNER = {"title": "Dinner with Sam", "date": "2026-03-06", "start_time": "19:00", "duration_minutes": 90,
+          "time_zone": None, "user_confirmed": True, "reason": "The user asked to add dinner."}
 
 NEW_YORK = ZoneInfo("America/New_York")
 NOW = dt.datetime(2026, 3, 4, 14, 30, tzinfo=NEW_YORK)
@@ -27,12 +32,16 @@ class Router(unittest.TestCase):
     def setUp(self):
         fake_calendar.reset()
         self.addCleanup(fake_calendar.reset)
+        self.queue, self.actions = ApprovalQueue(), ActionLog()
+
+    def run_it(self, request, model):
+        return router.run_agent(request, NEW_YORK, client=model, now=NOW, actions=self.actions, queue=self.queue)
 
     def test_a_one_part_request_runs_as_the_plain_graph_with_every_tool(self):
         model = FakeModel([tool_call("calendar_list_events", FRIDAY), answer("Dinner with Alex at 7 pm.")])
         model.reviews = [planned(("general", "What's on Friday?"))]
 
-        result = router.run_agent("What's on Friday?", NEW_YORK, client=model, now=NOW)
+        result = self.run_it("What's on Friday?", model)
 
         self.assertEqual(result["answer"], "Dinner with Alex at 7 pm.")
         self.assertEqual(len(offered(model.requests[1])), len(router.agent.TOOL_DEFINITIONS))
@@ -45,7 +54,7 @@ class Router(unittest.TestCase):
         ])
         model.reviews = [planned(("calendar", "What's on Friday?"), ("todos", "What's left on my to-do list?"))]
 
-        result = router.run_agent("What's on Friday and what's left on my list?", NEW_YORK, client=model, now=NOW)
+        result = self.run_it("What's on Friday and what's left on my list?", model)
 
         self.assertEqual(result["answer"], "Friday has dinner with Alex at 7 pm. Two to-dos are open.")
         self.assertEqual(offered(model.requests[1]), router.WORKERS["calendar"])
@@ -55,27 +64,25 @@ class Router(unittest.TestCase):
         self.assertEqual([c["tool"] for c in result["tool_calls"]], ["calendar_list_events", "tasks_list"])
         self.assertEqual(result["waiting"], [])
 
-    def test_writes_from_any_worker_wait_for_one_tap(self):
+    def test_writes_from_any_worker_each_wait_in_the_queue(self):
         model = FakeModel([
             tool_call("calendar_add_event", DINNER),
             tool_call("memory_update", {"action": "remember", "text": "I like sushi", "memory_id": None, "reason": "The user asked."}),
         ])
         model.reviews = [planned(("calendar", "Add dinner with Sam Friday at 7"), ("memory", "Remember I like sushi"))]
 
-        result = router.run_agent("Add dinner with Sam Friday at 7 and remember I like sushi", NEW_YORK, client=model, now=NOW)
+        result = self.run_it("Add dinner with Sam Friday at 7 and remember I like sushi", model)
 
-        self.assertEqual(len(result["waiting"]), 1)
-        self.assertTrue(result["answer"].startswith("Waiting for your tap in the app: "))
-        self.assertEqual(result["answer"].count("; "), 1)
-        self.assertEqual(fake_calendar.ADDED, [])
-        self.assertEqual(router.decide(result, approve=False), "Rejected, so nothing was changed.")
+        self.assertEqual(len(result["waiting"]), 2)
+        self.assertEqual(sorted(item.tool for item in self.queue.list()), ["calendar_add_event", "memory_update"])
+        self.assertEqual(result["answer"].count("Waiting for your tap in the app: "), 2)
         self.assertEqual(fake_calendar.ADDED, [])
 
     def test_a_tool_outside_the_worker_is_refused(self):
         model = FakeModel([tool_call("gmail_search", {"x": 1}), answer("I can't do that here."), answer("Nothing else.")])
         model.reviews = [planned(("calendar", "Check Friday"), ("general", "Anything else"))]
 
-        result = router.run_agent("Check Friday and anything else", NEW_YORK, client=model, now=NOW)
+        result = self.run_it("Check Friday and anything else", model)
 
         self.assertEqual(result["tool_calls"][0], {"tool": "gmail_search", "arguments": {"x": 1}, "ok": False})
         self.assertIn("isn't offered", model.requests[2]["messages"][-1]["content"][0]["content"])
@@ -86,7 +93,7 @@ class Router(unittest.TestCase):
                 raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
 
         model = Broken([answer("Hello.")])
-        self.assertEqual(router.run_agent("Hi", NEW_YORK, client=model, now=NOW)["answer"], "Hello.")
+        self.assertEqual(self.run_it("Hi", model)["answer"], "Hello.")
 
 
 if __name__ == "__main__":

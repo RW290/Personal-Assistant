@@ -140,7 +140,7 @@ class TheRoutes(unittest.TestCase):
         return model
 
     def say(self, words: str, **extra):
-        with mock.patch.object(main, "VOICE_MODE", "agent"), mock.patch.object(main, "transcribe", lambda *_: words):
+        with mock.patch.object(main, "transcribe", lambda *_: words):
             return self.server.post("/voice", files=RECORDING, headers={**SIGNED_IN, **extra.get("headers", {})})
 
     def test_the_conversation_needs_a_sign_in(self):

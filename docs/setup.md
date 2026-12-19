@@ -84,7 +84,7 @@ Make a Shortcut and put it on the Action button (Settings > Action Button > Shor
    - header `X-Assistant-Token`: your token.
 4. **Get Dictionary Value** `pushed`. **If** it isn't `true`: **Get Dictionary Value** `title` and `message`, then **Show Notification** with them. When it is `true`, the server has already sent the answer to the web app as a notification, so the Shortcut shows nothing: tapping the web app's notification opens the app itself, where a tap on a Shortcuts alert can only open Shortcuts.
 
-Set `VOICE_MODE=agent` so spoken requests go through the agent loop. Add the web app to your home screen from Safari (Share > Add to Home Screen) to approve changes with a tap.
+Spoken requests go through the agent (`AGENT_RUNTIME`, LangGraph by default). Add the web app to your home screen from Safari (Share > Add to Home Screen) to approve changes with a tap.
 
 ## 7. Notifications from the web app
 

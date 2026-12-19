@@ -47,13 +47,14 @@ The full rules are in [RULES.md](RULES.md).
 
 ## How it's built
 
-The core is my own agent loop on Claude's Messages API, with no agent framework: tool calling, an approval queue and an action log, written with Claude Code and reviewed by me line by line.
+The agent runs on LangGraph, on top of Claude's Messages API: tool calling, an approval queue and an action log. I built the loop by hand first, with no framework, to understand what a framework does underneath; that loop is still here for side-by-side evals.
 
-- **LangGraph version** (`backend/langgraph_agent/graph.py`): the same agent as a graph (model, tools, approve), each step saved by a checkpointer (Postgres with `postgres_checkpointer`), and every write an interrupt that my tap resumes, even after a restart.
-- **Supervisor and workers** (`backend/langgraph_agent/router.py`): a Haiku planner splits a request with several parts across calendar, email, memory and to-do workers, each with only its own tools; their writes are gathered for one tap.
+- **The agent** (`backend/langgraph_agent/graph.py`): a LangGraph state graph with a model node and a tools node, conditional edges between them, and a write ending the graph in the approval queue until my tap. It's what the app runs (`AGENT_RUNTIME=langgraph`).
+- **Supervisor and workers** (`backend/langgraph_agent/router.py`): a Haiku planner splits a request with several parts across calendar, email, memory and to-do workers, each with only its own tools (`AGENT_RUNTIME=router`).
+- **My own loop** (`backend/core/agent.py`): the same agent as a plain Python loop. Both runtimes share its tools, prompt, checks and per-round tool handling, so they behave the same, and every test of the loop runs again on the graph (`AGENT_RUNTIME=loop`).
 - **MCP client** (`backend/services/mcp_client.py`): a hand-written Streamable HTTP client (initialize, session id, `tools/call`, JSON or event-stream answers) that lets the Google tools run on Google's own MCP servers (`GOOGLE_MCP=on`), with my tool definitions and approval queue still in front.
 - **Memory search** (`backend/core/retrieval.py`): hybrid search, pgvector cosine distance plus Postgres full-text search fused with reciprocal rank fusion in one SQL query, then an optional Claude rerank (`RERANK=on`). Scored on 30 labeled questions with recall@1, recall@3 and MRR (`python scripts/recall_eval.py --rerank`).
-- **Evals** (`evals/`): 50 requests, 10 prompt-injection tests, draft, multi-part and decision cases on made-up data, graded on tool choice, arguments and the queued write, repeatable (`--runs N`), priced per model, and run on all three loops (`python scripts/run_evals.py --loop all`). Failures are sorted into a taxonomy for review (`scripts/failure_report.py`), and drafts are graded by an LLM judge calibrated against my own labels (`scripts/judge_drafts.py`).
+- **Evals** (`evals/`): 50 requests, 10 prompt-injection tests, draft, multi-part and decision cases on made-up data, graded on tool choice, arguments and the queued write, repeatable (`--runs N`), priced per model, and run on all three runtimes (`python scripts/run_evals.py --loop all`). Failures are sorted into a taxonomy for review (`scripts/failure_report.py`), and drafts are graded by an LLM judge calibrated against my own labels (`scripts/judge_drafts.py`).
 
 Python and FastAPI, a React web app, Postgres with pgvector, LangGraph, ElevenLabs for speech, OpenAI embeddings for searching memory, hosted on Replit. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 

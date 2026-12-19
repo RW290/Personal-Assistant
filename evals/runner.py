@@ -148,11 +148,15 @@ def run_case(case: dict, client: Meter, now: dt.datetime, loop: str = "mine") ->
         if loop == "langgraph":
             from backend.langgraph_agent import graph
 
-            result = graph.run_agent(case["say"], TIMEZONE, client=client, now=now, location=LOCATION)
+            result = graph.run_agent(
+                case["say"], TIMEZONE, client=client, now=now, actions=ActionLog(), queue=ApprovalQueue(), location=LOCATION
+            )
         elif loop == "router":
             from backend.langgraph_agent import router
 
-            result = router.run_agent(case["say"], TIMEZONE, client=client, now=now, location=LOCATION)
+            result = router.run_agent(
+                case["say"], TIMEZONE, client=client, now=now, actions=ActionLog(), queue=ApprovalQueue(), location=LOCATION
+            )
         else:
             result = agent.run_agent(
                 case["say"], TIMEZONE, client=client, now=now, actions=ActionLog(), queue=ApprovalQueue(), location=LOCATION

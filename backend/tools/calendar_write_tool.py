@@ -7,7 +7,7 @@ import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.core.errors import ToolError
-from backend.services.task_parser import get_timezone
+from backend.core.zones import get_timezone
 from backend.tools import calendar_checks, calendar_tool
 
 NAME = "calendar_add_event"

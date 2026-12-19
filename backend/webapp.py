@@ -23,7 +23,7 @@ from backend.core.people import people
 from backend.core.replies import replies
 from backend.core.decisions import MAX_DECISIONS, MAX_TEXT as MAX_DECISION_TEXT, decisions
 from backend.core.values import LAYERS, MAX_TEXT as MAX_VALUE_TEXT, MAX_VALUES, values
-from backend.services.task_parser import DEFAULT_TIMEZONE, get_timezone
+from backend.core.zones import DEFAULT_TIMEZONE, get_timezone
 from backend.core.vault import MINUTES_ALLOWED, VaultError, new_salt, unb64, vault
 
 SESSION_COOKIE = "assistant_session"

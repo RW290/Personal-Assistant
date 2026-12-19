@@ -1,11 +1,11 @@
-"""POST /voice in both modes, with a made-up transcript in Scribe's place and the fake model in Claude's."""
+"""POST /voice, with a made-up transcript in Scribe's place and the fake model in Claude's."""
 import unittest
 from unittest import mock
 
 from fastapi.testclient import TestClient
 
 from backend import main
-from backend.core import agent, config
+from backend.core import agent
 from backend.core.config import ASSISTANT_TOKEN
 from tests.fake_model import FakeModel, answer, tool_call
 
@@ -29,28 +29,7 @@ class Voice(unittest.TestCase):
         self.swap(main, "transcribe", lambda audio, filename: transcript)
         return model
 
-    def test_the_default_mode_is_task(self):
-        self.assertEqual(config.VOICE_MODE, "task")
-        self.assertEqual(main.VOICE_MODE, "task")
-
-    def test_task_mode_never_reaches_the_agent_loop(self):
-        model = self.hear("What's on Friday?", [])
-        parsed = []
-
-        def stop_here(transcript, local_tz):
-            parsed.append(transcript)
-            raise main.TaskParseError("stopped by the test")
-
-        self.swap(main, "parse_task", stop_here)
-
-        response = self.server.post("/voice", files=RECORDING, headers=SIGNED_IN)
-
-        self.assertEqual(response.status_code, 502)
-        self.assertEqual(parsed, ["What's on Friday?"])
-        self.assertEqual(model.requests, [])
-
     def test_agent_mode_sends_the_transcript_through_the_loop(self):
-        self.swap(main, "VOICE_MODE", "agent")
         call = {"start_date": "2026-03-06", "end_date": "2026-03-06", "reason": "The user asked about Friday."}
         model = self.hear("What's on Friday?", [tool_call("calendar_list_events", call), answer("Nothing on Friday.")])
 
@@ -69,7 +48,6 @@ class Voice(unittest.TestCase):
         self.assertIn("America/Los_Angeles", model.requests[0]["system"][1]["text"])
 
     def test_agent_mode_errors_use_the_shape_the_shortcut_reads(self):
-        self.swap(main, "VOICE_MODE", "agent")
         self.hear("What's on Friday?", [answer("")])
 
         response = self.server.post("/voice", files=RECORDING, headers=SIGNED_IN)
@@ -80,7 +58,6 @@ class Voice(unittest.TestCase):
         self.assertIn("message", body)
 
     def test_agent_mode_keeps_content_out_of_the_server_log(self):
-        self.swap(main, "VOICE_MODE", "agent")
         self.hear("A private question", [answer("A private answer.")])
 
         with self.assertLogs("assistant", level="INFO") as logs:
@@ -91,7 +68,6 @@ class Voice(unittest.TestCase):
         self.assertNotIn("private", written)
 
     def test_voice_still_needs_the_token(self):
-        self.swap(main, "VOICE_MODE", "agent")
         model = self.hear("What's on Friday?", [])
         self.assertEqual(self.server.post("/voice", files=RECORDING).status_code, 401)
         self.assertEqual(model.requests, [])

@@ -1,16 +1,13 @@
 """The router, on the LangGraph version: a request with several parts is split into steps, and each step goes to a
 worker that has only the tools for its part (calendar, email, memory, to-dos). Workers run one after another, each
-told what the earlier ones found. Every write still waits: they are gathered, and one tap approves or rejects them all.
-A request with one part skips the split and runs as the plain graph does."""
+told what the earlier ones found. Writes go to the same approval queue as always, one card each. A request with one
+part skips the split and runs as the plain graph does. Off unless AGENT_RUNTIME=router."""
 import datetime as dt
-import uuid
 from typing import Literal, TypedDict
 from zoneinfo import ZoneInfo
 
 import anthropic
-from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
-from langgraph.types import Command, interrupt
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.core import agent, safety
@@ -53,11 +50,9 @@ class State(TypedDict, total=False):
     request: str
     steps: list
     done: list
-    tool_calls: list
     rounds: int
     waiting: list
     answer: str
-    result: str
 
 
 def plan(client, request: str) -> list[dict]:
@@ -98,81 +93,76 @@ def note_for(worker: str) -> str:
     )
 
 
-def build(client, local_tz: ZoneInfo, now: dt.datetime, location=None, checkpointer=None):
+def build(turn: dict, earlier: list[dict] | None, attachments: list[dict] | None):
+    """route -> work -> work ... -> finish. Each work step runs graph.py's graph with one worker's tools, on the same
+    approval queue and action log, so a write waits for its own tap like any other."""
+
     def route(state: State) -> dict:
-        return {"steps": plan(client, state["request"]), "done": [], "tool_calls": [], "rounds": 0, "waiting": []}
+        return {"steps": plan(turn["client"], turn["request"]), "done": [], "waiting": [], "rounds": 0}
 
     def work(state: State) -> dict:
         step = state["steps"][len(state["done"])]
         tools = WORKERS.get(step["worker"])
-        worker = single.build(
-            client, local_tz, now, location, InMemorySaver(), tools=tools,
-            note=note_for(step["worker"]) if tools else "", approve_here=False,
+        one = len(state["steps"]) == 1
+        asked = turn["request"] if one else worker_request(turn["request"], step, state["done"])
+        system, messages = agent.start_request(asked, turn["now"], turn["queue"], earlier, attachments if one else None)
+        if tools and not one:
+            system = system + [{"type": "text", "text": note_for(step["worker"])}]
+        ran = single.build(turn, system, None if one else tools).invoke(
+            {"messages": messages}, {"recursion_limit": 4 * agent.MAX_ROUNDS + 4}
         )
-        asked = state["request"] if len(state["steps"]) == 1 else worker_request(state["request"], step, state["done"])
-        thread = {"configurable": {"thread_id": uuid.uuid4().hex}}
-        ran = worker.invoke({"request": asked, "messages": [{"role": "user", "content": asked}]}, thread)
+        result = single.finished(turn, ran)
         return {
-            "done": state["done"] + [{"worker": step["worker"], "task": step["task"], "answer": ran.get("answer", "")}],
-            "tool_calls": state["tool_calls"] + ran.get("tool_calls", []),
-            "rounds": state["rounds"] + ran.get("rounds", 0),
-            "waiting": state["waiting"] + ran.get("waiting", []),
+            "done": state["done"] + [{"worker": step["worker"], "task": step["task"], "answer": result["answer"],
+                                      "waiting": bool(result["waiting"])}],
+            "waiting": state["waiting"] + result["waiting"],
+            "rounds": state["rounds"] + result["rounds"],
         }
 
     def after_work(state: State) -> str:
         return "work" if len(state["done"]) < len(state["steps"]) else "finish"
 
     def finish(state: State) -> dict:
-        said = [part["answer"] for part in state["done"] if part["answer"] and not part["answer"].startswith("Waiting for")]
-        if state["waiting"]:
-            said.append("Waiting for your tap in the app: " + "; ".join(w["summary"] for w in state["waiting"]) + ".")
-        return {"answer": " ".join(said)}
-
-    def after_finish(state: State) -> str:
-        return "approve" if state["waiting"] else END
-
-    def approve(state: State) -> dict:
-        decision = interrupt({"waiting": [{"tool": w["tool"], "summary": w["summary"]} for w in state["waiting"]]})
-        if not decision.get("approve"):
-            return {"result": "Rejected, so nothing was changed."}
-        done = []
-        for waiting in state["waiting"]:
-            ok, said = single.run_write(waiting["tool"], waiting["write"])
-            done.append(said if ok else f"Didn't work: {said}")
-        return {"result": " ".join(done)}
+        if len(state["done"]) == 1:
+            return {"answer": state["done"][0]["answer"]}
+        return {"answer": " ".join(part["answer"] for part in state["done"] if part["answer"])}
 
     router = StateGraph(State)
     router.add_node("route", route)
     router.add_node("work", work)
     router.add_node("finish", finish)
-    router.add_node("approve", approve)
     router.add_edge(START, "route")
     router.add_edge("route", "work")
     router.add_conditional_edges("work", after_work, ["work", "finish"])
-    router.add_conditional_edges("finish", after_finish, ["approve", END])
-    router.add_edge("approve", END)
-    return router.compile(checkpointer=checkpointer or InMemorySaver())
+    router.add_edge("finish", END)
+    return router.compile()
 
 
-def run_agent(request: str, local_tz: ZoneInfo, client=None, now=None, location=None, checkpointer=None) -> dict:
-    """Same answer shape as the other two loops, so the evals can grade all three."""
-    client = client or agent.claude
+def run_agent(
+    request: str,
+    local_tz: ZoneInfo,
+    client=None,
+    now: dt.datetime | None = None,
+    actions=None,
+    queue=None,
+    earlier: list[dict] | None = None,
+    location: tuple | None = None,
+    on_step=None,
+    attachments: list[dict] | None = None,
+) -> dict:
+    """Takes and returns exactly what agent.run_agent does, plus the steps it planned."""
     now = now or dt.datetime.now(local_tz)
-    router = build(client, local_tz, now, location, checkpointer)
-    thread = {"configurable": {"thread_id": uuid.uuid4().hex}}
-    state = router.invoke({"request": request}, thread)
+    turn = agent.new_turn(
+        client or agent.claude, request, local_tz, now, location,
+        agent.action_log if actions is None else actions, agent.approvals if queue is None else queue,
+        on_step or (lambda step: None),
+    )
+    state = build(turn, earlier, attachments).invoke({"request": request})
     return {
         "answer": state["answer"],
-        "tool_calls": state.get("tool_calls", []),
-        "rounds": state.get("rounds", 0),
-        "steps": state.get("steps", []),
-        "waiting": [thread["configurable"]["thread_id"]] if "__interrupt__" in state else [],
-        "cards": [],
-        "graph": router,
-        "thread": thread,
+        "tool_calls": turn["tool_calls"],
+        "rounds": state["rounds"],
+        "steps": state["steps"],
+        "waiting": state["waiting"],
+        "cards": turn["cards"][: agent.MAX_CARDS],
     }
-
-
-def decide(result: dict, approve: bool) -> str:
-    state = result["graph"].invoke(Command(resume={"approve": approve}), result["thread"])
-    return state["result"]

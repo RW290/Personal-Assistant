@@ -30,7 +30,7 @@ def main() -> None:
         sys.exit("Set ANTHROPIC_API_KEY in .env first.")
     args = sys.argv[1:]
     runs = int(args[args.index("--runs") + 1]) if "--runs" in args else 1
-    loop = args[args.index("--loop") + 1] if "--loop" in args else "mine"
+    loop = args[args.index("--loop") + 1] if "--loop" in args else "langgraph"
     loops = {"both": ("mine", "langgraph"), "all": ("mine", "langgraph", "router")}.get(loop, (loop,))
     flags = {"--runs", "--loop"}
     only = next((arg for i, arg in enumerate(args) if not arg.startswith("--") and (i == 0 or args[i - 1] not in flags)), "")

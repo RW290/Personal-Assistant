@@ -205,3 +205,15 @@ def save(text: str) -> dict:
     if not vault.can_seal():
         raise ReflectionError("Set up the Face ID lock on the Memory screen first: reflections are kept only encrypted.")
     return reflections.add(vault.seal(text))
+
+
+def reflect(text: str, tools: dict, queue, local_tz, now: dt.datetime) -> dict:
+    """Seals the reflection, then proposes what's in it for my tap. Raises ReflectionError if it can't be saved."""
+    saved = save(text)
+    try:
+        found = find(text, now.date())
+    except ReflectionError as error:
+        return {"id": saved["id"], "proposed": 0, "waiting": [], "skipped": [], "problem": str(error)}
+    queued, skipped = propose(found, tools, queue, local_tz, now)
+    return {"id": saved["id"], "proposed": len(queued), "waiting": [item.id for item in queued], "skipped": skipped,
+            "problem": ""}

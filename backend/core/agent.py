@@ -22,7 +22,7 @@ from backend.tools import (
 )
 
 MAX_ROUNDS = 5
-MAX_EARLIER_TURNS = 6
+MAX_EARLIER_TURNS = 40
 TURNS_SEARCHED = 2
 MAX_CARDS = 20
 SENSITIVE_REQUEST = "(a private note about someone: kept only encrypted)"

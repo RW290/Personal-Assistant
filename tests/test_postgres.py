@@ -60,7 +60,7 @@ def log_a_call(log, tool: str, now: dt.datetime) -> None:
 class OnPostgres(unittest.TestCase):
     def setUp(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories, replies")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, conversations, memories, replies")
         self.queue, self.log = PostgresApprovalQueue(URL), PostgresActionLog(URL)
 
 
@@ -197,7 +197,7 @@ class TheRoutesOnPostgres(OnPostgres):
 class TheConversationOnPostgres(test_conversation.TheStore):
     def new_store(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories, replies")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, conversations, memories, replies")
         return PostgresConversation(URL)
 
 
@@ -205,7 +205,7 @@ class TheConversationOnPostgres(test_conversation.TheStore):
 class TheMemoryOnPostgres(test_memory.TheStore):
     def new_store(self):
         with db.connect(URL) as connection:
-            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, memories, replies")
+            connection.execute("DROP TABLE IF EXISTS approvals, actions, conversation, conversations, memories, replies")
         return PostgresMemory(URL)
 
     def test_an_embedding_is_kept_next_to_its_memory_and_goes_when_the_memory_does(self):

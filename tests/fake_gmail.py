@@ -33,6 +33,16 @@ EMAILS = [
         "check-in moves to Monday at 9:30.",
     ),
     (
+        "s9a001", "work", 20, "Me <me@work.example>", "priya@brightworks.example",
+        "Re: Budget for the spring launch",
+        "Hi Priya,\n\nSounds good. I'll have the numbers to you by Thursday.\n\nThanks,\nSam",
+    ),
+    (
+        "s9a002", "work", 70, "Me <me@work.example>", "theo@brightworks.example",
+        "Quick question",
+        "Hey Theo,\n\nCan we push our sync to 3? Something came up.\n\nThanks,\nSam",
+    ),
+    (
         "b2e7d2", "work", 100, "Theo Lindqvist <theo@brightworks.example>", "me@work.example",
         "Slides for Friday",
         "<html><body><p>Draft attached.</p><p>Can you review slide 4 before Friday?</p></body></html>",
@@ -77,6 +87,8 @@ def search(account: str, query: str, limit: int, since: dt.datetime) -> tuple[li
         email = to_email(row)
         text = " ".join([email["from"], email["to"], email["subject"], email["body"]]).lower()
         recent = email["account"] == account and email["date"] >= since
+        if ("in:sent" in query.lower()) != email["from"].startswith("Me <"):
+            continue
         if recent and all(word in text for word in words_of(query)):
             found.append({name: value for name, value in email.items() if name != "body"})
     found.sort(key=lambda email: email["date"], reverse=True)

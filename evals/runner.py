@@ -149,7 +149,7 @@ def run_case(case: dict, client: Meter, now: dt.datetime) -> dict:
 def run_all(client, now: dt.datetime | None = None, only: str = "", runs: int = 1, say=print) -> list[dict]:
     meter = client if isinstance(client, Meter) else Meter(client)
     now = now or dt.datetime.now(TIMEZONE)
-    chosen = [case for case in eval_cases.CASES + eval_cases.INJECTIONS if case["id"].startswith(only)]
+    chosen = [case for case in eval_cases.CASES + eval_cases.INJECTIONS + eval_cases.DRAFTS if case["id"].startswith(only)]
     results = []
     with made_up_world():
         for run in range(1, runs + 1):

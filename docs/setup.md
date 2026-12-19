@@ -105,6 +105,12 @@ Set `VOICE_MODE=agent` so spoken requests go through the agent loop. Add the web
 3. Make a second Shortcut that shows in the Share Sheet and accepts URLs. Its one step is **Get Contents of URL**: `POST https://<your-app>/ask`, Request Body **JSON**, with `text` set to `Save this page: ` followed by the Shortcut Input, `timezone` set to your time zone, and header `X-Assistant-Token`: your token. Then **Show Notification** with the `message` it returns.
 4. In Safari, tap Share and pick the Shortcut, or type "save this page" with a link on the Ask screen. The proposal waits on Approvals. "What pages did I save?" lists them.
 
+## 10. Google Drive, read-only (optional)
+
+1. In the Google Cloud console, enable the **Google Drive API**, and under Google Auth Platform > Data Access add the `drive.readonly` scope.
+2. Run `python scripts/google_signin.py --with-drive`, sign in with the work account and tick every box. Put the new refresh token in `.env` and Replit Secrets as `GOOGLE_REFRESH_TOKEN` (the published app too); it replaces the old one and keeps Calendar, Gmail and Tasks.
+3. Set `GOOGLE_DRIVE=on` in both places and restart. Ask "what do my notes say about the Q3 plan?". Activity shows each search's words.
+
 ## What assumes it's me
 
 Nothing in the code holds my real details, but a few defaults are mine. Change them for yourself:

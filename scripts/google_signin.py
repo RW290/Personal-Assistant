@@ -42,8 +42,12 @@ class CatchTheReply(http.server.BaseHTTPRequestHandler):
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Sign in to one Google account and print its refresh token once.")
     parser.add_argument("--account", choices=sorted(google_auth.ACCOUNTS), default="work")
-    account = parser.parse_args(argv).account
-    scopes = google_auth.ACCOUNTS[account]["scopes"]
+    parser.add_argument("--with-drive", action="store_true", help="also ask to read Google Drive (work account only)")
+    args = parser.parse_args(argv)
+    account = args.account
+    scopes = google_auth.ACCOUNTS[account]["scopes"] + ([google_auth.DRIVE_READ_ONLY] if args.with_drive else [])
+    if args.with_drive and account != "work":
+        sys.exit("Drive is read from the work account only.")
     env_name = google_auth.ACCOUNTS[account]["env_name"]
 
     load_dotenv()

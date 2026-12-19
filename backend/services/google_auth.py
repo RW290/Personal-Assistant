@@ -14,6 +14,7 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 CALENDAR = "https://www.googleapis.com/auth/calendar.events.owned"
 GMAIL_READ_ONLY = "https://www.googleapis.com/auth/gmail.readonly"
 TASKS = "https://www.googleapis.com/auth/tasks"
+DRIVE_READ_ONLY = "https://www.googleapis.com/auth/drive.readonly"
 # What each Google account is asked for at sign-in. My personal account is never signed in.
 ACCOUNTS = {
     "work": {"scopes": [CALENDAR, GMAIL_READ_ONLY, TASKS], "env_name": "GOOGLE_REFRESH_TOKEN"},

@@ -40,6 +40,9 @@ if WEB_SEARCH not in ("on", "off"):
 GOOGLE_DRIVE = os.environ.get("GOOGLE_DRIVE", "").strip().lower() or "off"
 if GOOGLE_DRIVE not in ("on", "off"):
     raise RuntimeError("GOOGLE_DRIVE must be on or off")
+GOOGLE_MCP = os.environ.get("GOOGLE_MCP", "").strip().lower() or "off"
+if GOOGLE_MCP not in ("on", "off"):
+    raise RuntimeError("GOOGLE_MCP must be on or off")
 TALK_LLM_TOKEN = os.environ.get("TALK_LLM_TOKEN", "").strip()
 WEB_FETCH = os.environ.get("WEB_FETCH", "").strip().lower() or "off"
 if WEB_FETCH not in ("on", "off"):

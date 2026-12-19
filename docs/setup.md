@@ -126,6 +126,18 @@ A live spoken conversation for personal things, run on ElevenLabs Agents with th
 3. To bring in a person or your values, start the conversation with extra body `{"person_id": "<id from the Memory screen>", "share_values": true}`. Their notes and your values are read only while the Face ID lock is open.
 4. Afterwards, `POST /api/talk/summary` with `{"person_id": ..., "transcript": [{"role": "user", "text": ...}, ...]}` proposes a two-to-four sentence summary as a sealed note on that person, waiting in Approvals.
 
+## 13. Google's MCP servers (optional)
+
+From February 1, 2027 Google requires AI agents to reach Workspace data through its own MCP servers instead of the REST APIs. `GOOGLE_MCP=on` moves Calendar, Tasks, Gmail and Drive onto them. Your tools, their descriptions and the approval queue stay the same: only the calls behind them change. Deleting a calendar event still uses the REST API for now, because Google's MCP server asks for its own confirmation form before a delete, which this client can't show yet.
+
+1. In the Google Cloud console, enable the **Calendar MCP API**, **Tasks MCP API**, **Gmail MCP API** and, if you use Drive, **Drive MCP API** (`calendarmcp.googleapis.com`, `tasksmcp.googleapis.com`, `gmailmcp.googleapis.com`, `drivemcp.googleapis.com`), next to the APIs already on.
+2. Under Google Auth Platform > Data Access, add `.../auth/calendar.events`. The Calendar MCP server doesn't accept the narrower `calendar.events.owned`.
+3. Under Clients, create a new **Desktop app** OAuth client and tick **Use this client for an AI-powered agent**. An existing client can't be switched, and the MCP servers refuse clients without it. Put its id and secret in `.env` and Replit Secrets as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. Sign in again with that client: `python scripts/google_signin.py --mcp` (add `--with-drive` for Drive), then `python scripts/google_signin.py --mcp --account shopping`. Save both refresh tokens as before.
+5. Set `GOOGLE_MCP=on` in both places and restart. Ask "what's on Friday?", "what's on my to-do list?" and "any email from the made-up shop this week?". `GOOGLE_MCP=off` goes back to the REST APIs, with a sign-in from the old client.
+
+Google doesn't say whether its MCP servers serve personal Gmail accounts, so try it before relying on it.
+
 ## What assumes it's me
 
 Nothing in the code holds my real details, but a few defaults are mine. Change them for yourself:

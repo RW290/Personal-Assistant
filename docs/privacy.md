@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Personal Assistant 101. Last updated December 8, 2026.*
+*Personal Assistant 101. Last updated December 19, 2026.*
 
 Personal Assistant 101 is a personal project. I build it for myself and I'm its only user; it isn't offered to anyone else.
 
@@ -10,6 +10,8 @@ Personal Assistant 101 is a personal project. I build it for myself and I'm its 
 - **Google Tasks:** reads my to-do lists to answer questions about them, and adds, changes or marks a to-do done only when I approve that one change with a tap. It never deletes a to-do.
 - **Gmail:** reads my email, read-only, to answer questions about it and, from the email I sent, to learn how I write and to find what I said I'd do. It can't send or delete email, and it doesn't save drafts in Gmail: when I ask for one, it writes the draft in the app, and I open it in my mail app and send it myself.
 - **Google Drive (only once I turn it on):** searches my work account's Drive and reads Google Docs, Sheets, Slides, PDFs and plain text files, read-only, to answer questions about them. It never changes, moves, shares or deletes a file, and it doesn't keep a copy: the text of a file, or a whole PDF, is sent to Claude only for the request that asked about it.
+
+- **How it reaches Google:** through Google's own APIs, or, once I turn it on, through Google's own MCP servers for Calendar, Tasks, Gmail and Drive. Either way the data goes only between Google and the app. For the MCP servers it asks for the permission to see and edit my calendar events (`calendar.events`), since they don't accept the narrower "events on calendars I own"; it still only changes an event after my tap.
 
 ## How it's handled
 

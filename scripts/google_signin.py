@@ -2,6 +2,7 @@
 
 python scripts/google_signin.py                     the work account: calendar, and Gmail read-only
 python scripts/google_signin.py --account shopping  the shopping account: Gmail read-only
+python scripts/google_signin.py --mcp               for Google's MCP servers (GOOGLE_MCP=on), with the AI-agent client
 """
 import argparse
 import http.server
@@ -43,9 +44,10 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Sign in to one Google account and print its refresh token once.")
     parser.add_argument("--account", choices=sorted(google_auth.ACCOUNTS), default="work")
     parser.add_argument("--with-drive", action="store_true", help="also ask to read Google Drive (work account only)")
+    parser.add_argument("--mcp", action="store_true", help="sign in for Google's MCP servers (GOOGLE_MCP=on)")
     args = parser.parse_args(argv)
     account = args.account
-    scopes = google_auth.ACCOUNTS[account]["scopes"] + ([google_auth.DRIVE_READ_ONLY] if args.with_drive else [])
+    scopes = google_auth.scopes(account, with_drive=args.with_drive, for_mcp=args.mcp)
     if args.with_drive and account != "work":
         sys.exit("Drive is read from the work account only.")
     env_name = google_auth.ACCOUNTS[account]["env_name"]
@@ -64,9 +66,13 @@ def main(argv: list[str] | None = None) -> None:
     url = google_auth.signin_url(client_id, redirect_uri, state, verifier, scopes)
 
     asks_for = {
-        "work": "see and change events on calendars you own, and read your email",
+        "work": ("see and change your calendar events" if args.mcp else "see and change events on calendars you own")
+        + ", read your email and keep your to-do lists",
         "shopping": "read your email",
     }[account]
+    if args.mcp:
+        print("Google's MCP servers only accept an OAuth client with \"Use this client for an AI-powered agent\" "
+              "ticked, so GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be that client's.")
     print(f"Opening the browser. Sign in with the {account} account and allow it to {asks_for}. Tick every box.")
     print(f"If the browser doesn't open, open this link yourself:\n{url}\n")
     webbrowser.open(url)

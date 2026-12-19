@@ -7,11 +7,11 @@ from zoneinfo import ZoneInfo
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from backend.core import files
+from backend.core import config, files
 from backend.core.errors import ToolError
-from backend.services import google_drive
+from backend.services import drive_mcp, google_drive
 
-DRIVE = google_drive
+DRIVE = drive_mcp if config.GOOGLE_MCP == "on" else google_drive
 SERVICE = "Google Drive"
 MAX_RESULTS = 10
 MAX_TEXT = 8000

@@ -12,10 +12,11 @@ from backend.core.action_log import ActionLog, action_log
 from backend.core.approvals import Approval, ApprovalQueue, approvals
 from backend.core.config import AGENT_MODEL, ANTHROPIC_API_KEY
 from backend.core.errors import ToolError
+from backend.core import people as people_memory
 from backend.core.recall import relevant
 from backend.tools import (
     calendar_change_tool, calendar_tool, calendar_write_tool, gmail_draft_tool, gmail_tool, memory_tool,
-    messages_draft_tool, tasks_tool, weather_tool,
+    messages_draft_tool, people_tool, tasks_tool, weather_tool,
 )
 
 MAX_ROUNDS = 5
@@ -38,6 +39,7 @@ TOOLS = [
     gmail_draft_tool.GMAIL_DRAFT,
     messages_draft_tool.MESSAGES_DRAFT,
     memory_tool.MEMORY_UPDATE,
+    people_tool.PEOPLE_UPDATE,
     weather_tool.WEATHER_FORECAST,
     tasks_tool.TASKS_LIST,
     tasks_tool.TASKS_UPDATE,
@@ -60,7 +62,9 @@ is already on their calendar with the calendar_change_event tool: read the calen
 find the event and its id. Nothing you propose happens until they approve it with a tap in \
 their app, so never say an event was added, changed or deleted. And when they ask you to \
 remember something about them, or to forget it, you can propose that with the memory_update \
-tool. It waits for their tap too, so never say something was saved or forgotten. You can \
+tool. It waits for their tap too, so never say something was saved or forgotten. When they \
+tell you who someone is to them or how two people connect, propose it with the people_update \
+tool, which waits for their tap the same way. You can \
 read the weather where they are with the weather_forecast tool. You can read their to-do \
 lists with the tasks_list tool, and propose adding a to-do, changing one or checking one off \
 with the tasks_update tool; that waits for their tap too, so never say a to-do was added, \
@@ -319,7 +323,9 @@ def run_agent(
     system = [
         {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
         {"type": "text", "text": build_date_context(now)},
-        {"type": "text", "text": build_memory_context(remembered, total, now.tzinfo)},
+        {"type": "text", "text": "\n\n".join(
+            part for part in (build_memory_context(remembered, total, now.tzinfo), people_memory.context()) if part
+        )},
     ]
     messages = []
     decided = {item.id: item for item in queue.list()} if any(turn.get("waiting") for turn in earlier) else {}

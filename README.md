@@ -20,7 +20,7 @@
 - **Commitments and reminders**: notices things I said I'd do and reminds me.
 - **Morning briefing**: a short summary when I ask for it: the weather where I am, today's calendar and, later, open commitments.
 
-I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, drafting an email or a text for me to send, keeping my to-do lists, remembering what I tell it, and a briefing with the weather and today's calendar are built; the rest is on the way.
+I'm building it in small working steps. Speaking a request, asking about my calendar, adding, changing and deleting an event behind an approval, searching and reading my email, drafting an email or a text for me to send, keeping my to-do lists, remembering what I tell it and who the people in my life are, and a briefing with the weather and today's calendar are built; the rest is on the way.
 
 ## How I use it
 

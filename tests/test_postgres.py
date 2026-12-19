@@ -13,8 +13,9 @@ from backend.core.approvals import AlreadyDecided, NotFound, PostgresApprovalQue
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import PostgresConversation
 from backend.core.memory import PostgresMemory
+from backend.core.people import PostgresPeople
 from backend.core.replies import PostgresReplies
-from tests import fake_calendar, test_conversation, test_memory
+from tests import fake_calendar, test_conversation, test_memory, test_people
 from tests.fake_model import FakeModel, tool_call
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -260,3 +261,11 @@ class PinnedOnPostgres(OnPostgres):
         (again,) = PostgresMemory(URL).list()
         self.assertIs(again["pinned"], True)
         self.assertIs(store.set_pinned("no-such", True), False)
+
+
+@unittest.skipUnless(IS_A_TEST_DATABASE, "TEST_DATABASE_URL is not set to a database whose name ends in _test")
+class ThePeopleOnPostgres(test_people.TheStore, unittest.TestCase):
+    def new_store(self):
+        with db.connect(URL) as connection:
+            connection.execute("DROP TABLE IF EXISTS people_links, people")
+        return PostgresPeople(URL)

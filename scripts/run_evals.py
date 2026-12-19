@@ -2,7 +2,8 @@
 
 Run it with: python scripts/run_evals.py [id prefix] [--runs N] [--loop mine|langgraph|router|both|all]
 Each run is saved in evals/results/ (ignored by git) with the model, the git commit and every answer.
-It needs ANTHROPIC_API_KEY in .env. Nothing touches my real calendar, email, to-do lists or database.
+It needs ANTHROPIC_API_KEY in .env. Nothing touches my real calendar, email, to-do lists, Drive or database: Drive is
+always on here, served by the made-up files in tests/fake_drive.py.
 One run of all 60 is about 60 to 120 Claude Haiku calls, a few cents."""
 import os
 import subprocess
@@ -11,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ["DATABASE_URL"] = ""
+os.environ["GOOGLE_DRIVE"] = "on"
 
 from dotenv import load_dotenv
 

@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from backend.core import agent, recall, safety
+from backend.core import agent, config, recall, safety
 from backend.core.action_log import ActionLog
 from backend.core.approvals import ApprovalQueue
 from backend.core.memory import memory
@@ -71,6 +71,8 @@ def made_up_world():
         (values_tool, "values", MADE_UP_VALUES),
         (values_tool, "vault", MADE_UP_VAULT),
         (values_tool, "decisions", MADE_UP_DECISIONS),
+        # Calendar writes are graded as proposals, so evals keep them queued even where they'd run on their own.
+        (config, "CALENDAR_ON_ITS_OWN", "off"),
     ]
     before = [(module, name, getattr(module, name)) for module, name, _ in swapped]
     planted = [

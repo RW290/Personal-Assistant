@@ -1,5 +1,6 @@
 """The first write tool, `calendar_add_event`: what Claude sees, and the code that checks, describes and runs it."""
 import datetime as dt
+from backend.core import config
 from zoneinfo import ZoneInfo
 
 import anthropic
@@ -13,9 +14,9 @@ NAME = "calendar_add_event"
 MAX_MINUTES = 24 * 60
 MAX_TITLE_CHARACTERS = 200
 
-DESCRIPTION = f"""Proposes one new event for the user's calendar. It does not add the event. \
-The proposal waits in the user's app until they approve it with a tap, and only then is the \
-event added. Use it when the user asks to add, schedule or put something on their calendar. \
+DESCRIPTION = f"""Adds one new event to the user's calendar. Usually it is added straight \
+away and the result starts with "Done"; when it isn't, it waits in the user's app for their \
+tap and the result says so. Only say it was added when the result says Done. Use it when the user asks to add, schedule or put something on their calendar. \
 Don't use it to change, move or cancel an event that already exists, and don't use it to \
 answer a question about the calendar.
 
@@ -150,6 +151,7 @@ CALENDAR_ADD_EVENT = {
     "run": add_event,
     "kind": lambda write: "add",
     "is_write": True,
+    "runs_now": lambda write: config.CALENDAR_ON_ITS_OWN == "on",
     "label": "Add a calendar event",
     "service": calendar_tool.SERVICE,
     "doing": "Drafting the event for your approval",

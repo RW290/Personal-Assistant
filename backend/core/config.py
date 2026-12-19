@@ -44,6 +44,9 @@ GOOGLE_MCP = os.environ.get("GOOGLE_MCP", "").strip().lower() or "off"
 if GOOGLE_MCP not in ("on", "off"):
     raise RuntimeError("GOOGLE_MCP must be on or off")
 TALK_LLM_TOKEN = os.environ.get("TALK_LLM_TOKEN", "").strip()
+CALENDAR_ON_ITS_OWN = os.environ.get("CALENDAR_ON_ITS_OWN", "").strip().lower() or "on"
+if CALENDAR_ON_ITS_OWN not in ("on", "off"):
+    raise RuntimeError("CALENDAR_ON_ITS_OWN must be on or off")
 WEB_FETCH = os.environ.get("WEB_FETCH", "").strip().lower() or "off"
 if WEB_FETCH not in ("on", "off"):
     raise RuntimeError("WEB_FETCH must be on or off")

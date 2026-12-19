@@ -7,7 +7,7 @@ for name in ("ASSISTANT_TOKEN", "ANTHROPIC_KEY", "ANTHROPIC_API_KEY", "ELEVENLAB
 for name in ("DATABASE_URL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN",
              "GOOGLE_SHOPPING_REFRESH_TOKEN", "OPENAI_API_KEY", "OPENAI_BASE_URL", "EMBEDDING_MODEL"):
     os.environ[name] = ""
-for name in ("WEB_SEARCH", "WEB_FETCH", "GOOGLE_DRIVE", "GOOGLE_MCP", "RERANK"):
+for name in ("WEB_SEARCH", "WEB_FETCH", "GOOGLE_DRIVE", "GOOGLE_MCP", "RERANK", "CALENDAR_ON_ITS_OWN"):
     os.environ[name] = "off"
 
 from backend.core import recall

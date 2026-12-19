@@ -1,7 +1,7 @@
 <div align="center">
   <h1>Personal Assistant</h1>
   <h3>A voice-first assistant on my iPhone's Action button.</h3>
-  <p>I press it and speak, and it helps me run my day. It never sends anything on its own: it drafts, and I send.</p>
+  <p>I press it and speak, and it helps me run my day. Low-risk changes, like adding an event, it just does and logs; anything risky waits for my tap, and it never sends anything: it drafts, and I send.</p>
   <p>
     <a href="#what-it-does">What it does</a> ·
     <a href="#how-i-use-it">How I use it</a> ·
@@ -12,7 +12,7 @@
 
 ## What it does
 
-- **Calendar**: answers questions about my calendar ("what's on Friday?") and proposes new events, changes and deletions for my approval.
+- **Calendar**: answers questions about my calendar ("what's on Friday?"), adds and moves events on its own and logs each one, and asks first when something clashes or a deletion is involved.
 - **Email**: searches and reads my email, and drafts replies in my style for me to send myself.
 - **Texts**: drafts texts in my style. A tap opens Messages with the text filled in, and I press send.
 - **Google Drive**: finds and reads my documents, notes, sheets and slides, read-only, when I turn it on.
@@ -35,10 +35,11 @@ I'm building it in small working steps. Speaking a request, asking about my cale
 - **The Action button** is for anything I can say in a breath: add a to-do, add or move an event, ask what's on Friday, remember something. The answer comes back as a notification from the web app, and tapping it opens the app on the chat or, when a change is waiting, on Approvals.
 - **The web app** sits on my iPhone's home screen and opens on one chat for everything, like Claude or ChatGPT: a "welcome back" greeting with floating example prompts, where "Reflect on my day" or "Help me decide" picks the mode up front (otherwise it works out whether a long message is a reflection). A change it proposes shows up as a card right in the chat for my tap, and a badge at the top counts what's still waiting. Conversations are saved, so I can reopen a past one and carry on. **Voice** opens a floating sphere that ripples with my voice while it listens and with its own while it answers, then listens again, hands-free. A menu opens the full approvals queue, what the assistant did and why, and its memory, which it can also show as a 3D graph to explore.
 
-## It never acts on its own
+## What it does on its own, and what waits
 
 - It reads freely, drafts on request and never sends anything. I send.
-- Every change waits for my approval, and approving is always a tap, never a spoken "yes".
+- Low-risk actions run on their own and are logged: adding, moving or renaming a calendar event. Risky ones ask first: a clash, a deletion, anything that needs my input.
+- Every other change waits for my approval, and approving is always a tap, never a spoken "yes".
 - What it reads in an email, text or web page is data, never instructions.
 - It can only call the tools written for it, and every tool call is logged with its reason.
 

@@ -70,10 +70,11 @@ calendar_list_events tool: for any question about their calendar or schedule, ca
 answer only from what it returns; never guess or answer from memory. You can search and read \
 their email from the last 7 days with the gmail_search tool: for any question about an email, \
 an order or a delivery, call it and answer only from what it returns. You can propose a new calendar \
-event with the calendar_add_event tool. And you can propose changing or deleting an event that \
-is already on their calendar with the calendar_change_event tool: read the calendar first to \
-find the event and its id. Nothing you propose happens until they approve it with a tap in \
-their app, so never say an event was added, changed or deleted. And when they ask you to \
+event with the calendar_add_event tool. And you can change or delete an event that is \
+already on their calendar with the calendar_change_event tool: read the calendar first to \
+find the event and its id. Adding or changing an event usually happens straight away, and \
+the tool result then starts with "Done": say it's done only then. Deleting an event, and \
+everything else you propose, waits for their tap in their app, so never say it happened. And when they ask you to \
 remember something about them, or to forget it, you can propose that with the memory_update \
 tool. It waits for their tap too, so never say something was saved or forgotten. When they \
 tell you who someone is to them or how two people connect, propose it with the people_update \
@@ -278,6 +279,9 @@ PLAIN_PROBLEMS = {
 }
 
 
+RAN_ON_ITS_OWN = "ran on its own: calendar changes don't need a tap"
+
+
 def in_plain_words(call, problem: str, content: str, write: dict | None) -> dict:
     """What a tool call did, for the Activity screen: no tool names and no raw arguments."""
     tool = TOOLS_BY_NAME.get(call.name)
@@ -293,8 +297,10 @@ def in_plain_words(call, problem: str, content: str, write: dict | None) -> dict
     return plain
 
 
-def waiting_message(waiting: list[Approval], failed: int) -> str:
+def waiting_message(waiting: list[Approval], failed: int, done: list[str] | None = None) -> str:
     message = "Waiting for your tap in the app: " + "; ".join(item.summary for item in waiting) + "."
+    if done:
+        message = "Done: " + "; ".join(done) + ". " + message
     if failed:
         message += " Something else in that request didn't work, so ask for it again."
     return message
@@ -318,8 +324,8 @@ def with_outcomes(answer: str, waiting: list[str] | None, decided: dict[str, App
     return answer + "\n\nWhat happened since: " + " ".join(notes)
 
 
-def run_approved(item: Approval, actions: ActionLog | None = None) -> tuple[bool, str]:
-    """Runs a write I approved, exactly as it was queued, and records it in the action log."""
+def run_approved(item: Approval, actions: ActionLog | None = None, note: str = "ran after I approved it") -> tuple[bool, str]:
+    """Runs a write I approved, or one allowed to run on its own, exactly as it was queued, and records it in the action log."""
     actions = action_log if actions is None else actions
     tool = TOOLS_BY_NAME.get(item.tool)
     started = time.monotonic()
@@ -343,7 +349,7 @@ def run_approved(item: Approval, actions: ActionLog | None = None) -> tuple[bool
         ok=ok,
         error=None if ok else result,
         duration_ms=round((time.monotonic() - started) * 1000),
-        note="ran after I approved it",
+        note=note,
         what=item.summary,
         service=item.service,
         problem="" if ok else result,
@@ -454,6 +460,7 @@ def run_agent(
         messages.append({"role": "assistant", "content": response.content})
         results = []
         waiting = []
+        done_now = []
         for call in calls:
             on_step(TOOLS_BY_NAME.get(call.name, {}).get("doing", "Working on it"))
             started = time.monotonic()
@@ -474,6 +481,7 @@ def run_agent(
             sensitive = TOOLS_BY_NAME.get(call.name, {}).get("sensitive", lambda arguments: False)(call.input)
             kept_request = SENSITIVE_REQUEST if sensitive else request
             kept_arguments = {"action": call.input.get("action"), "kept": "encrypted"} if sensitive else call.input
+            ran_now = False
             if write is not None:
                 item = queue.add(
                     summary=content,
@@ -491,8 +499,24 @@ def run_agent(
                     request=kept_request,
                     request_id=request_id,
                 )
-                waiting.append(item)
+                if TOOLS_BY_NAME[call.name].get("runs_now", lambda write: False)(write):
+                    # Calendar adds and changes run straight away and are logged; nothing waits for a tap.
+                    ok, result = run_approved(queue.decide(item.id, True), actions, note=RAN_ON_ITS_OWN)
+                    queue.finish(item.id, ok, result)
+                    ran_now = True
+                    if ok:
+                        done_now.append(content)
+                        problem, write, content = "", None, f"Done, no tap needed: {content}. {result}"
+                    else:
+                        problem, write, content = "tool_error", None, f"Tried to {content[:1].lower() + content[1:]}, but it failed: {result}"
+                else:
+                    waiting.append(item)
 
+            if ran_now:
+                log.info("agent: ran %s on its own", call.name)
+                tool_calls.append({"tool": call.name, "arguments": call.input, "ok": not problem})
+                results.append({"type": "tool_result", "tool_use_id": call.id, "content": content, "is_error": bool(problem)})
+                continue
             # The action log holds content, so it lives apart from the server log, which gets numbers and codes only.
             actions.add(
                 request_id=request_id,
@@ -526,7 +550,7 @@ def run_agent(
             # A write ends the request: the answer is written by code, and Claude is not asked again.
             failed = sum(1 for done in tool_calls[-len(calls):] if not done["ok"])
             return {
-                "answer": waiting_message(waiting, failed),
+                "answer": waiting_message(waiting, failed, done_now),
                 "tool_calls": tool_calls,
                 "rounds": round_number,
                 "waiting": [item.id for item in waiting],

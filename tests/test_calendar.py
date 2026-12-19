@@ -62,7 +62,7 @@ class TheAddToolDefinition(unittest.TestCase):
 
     def test_the_description_says_it_only_proposes(self):
         self.assertGreaterEqual(self.definition["description"].count(". "), 4)
-        self.assertIn("It does not add the event", self.definition["description"])
+        self.assertIn("Only say it was added when the result says Done.", self.definition["description"])
 
     def test_strict_mode_is_on_and_the_schema_fits_it(self):
         schema = self.definition["input_schema"]

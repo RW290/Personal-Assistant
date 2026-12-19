@@ -42,6 +42,15 @@ CREATE TABLE IF NOT EXISTS conversation (
     title text NOT NULL,
     waiting jsonb NOT NULL
 );
+ALTER TABLE conversation ADD COLUMN IF NOT EXISTS conversation_id text;
+DELETE FROM conversation WHERE conversation_id IS NULL;
+CREATE TABLE IF NOT EXISTS conversations (
+    id text PRIMARY KEY,
+    title text NOT NULL,
+    started timestamptz NOT NULL,
+    updated timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS conversation_by_chat ON conversation (conversation_id, time);
 CREATE TABLE IF NOT EXISTS memories (
     id text PRIMARY KEY,
     time timestamptz NOT NULL,

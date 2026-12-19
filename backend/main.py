@@ -1,4 +1,5 @@
 """The assistant's web server: POST /voice, POST /ask and the web app. Run locally: uvicorn backend.main:app --reload"""
+import datetime as dt
 import hmac
 import logging
 
@@ -8,8 +9,11 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.core import files, progress, push, talk
-from backend.core.agent import AgentError, run_agent
+from backend.core import files, modes, progress, push, talk
+from backend.core import reflections as reflecting
+from backend.core.agent import TOOLS_BY_NAME, AgentError, run_agent
+from backend.core.approvals import approvals
+from backend.core.modes import Mode
 from backend.core.config import ASSISTANT_TOKEN, ELEVENLABS_VOICE_ID, TALK_LLM_TOKEN, VOICE_MODE
 from backend.core.conversation import conversation
 from backend.core.replies import is_whats_new, read_out, replies
@@ -164,6 +168,25 @@ def reply(request: Request, asked: str, result: dict) -> dict:
     }
 
 
+def reflected(request: Request, text: str, local_tz) -> dict:
+    """A reflection said in the chat: sealed like one typed on the Memory screen, and kept in the conversation only as a
+    note that one was made."""
+    done = reflecting.reflect(text, TOOLS_BY_NAME, approvals, local_tz, dt.datetime.now(local_tz))
+    found = done["proposed"]
+    message = "Saved your reflection, sealed with your Face ID lock."
+    if found:
+        message += f" {found} {'thing' if found == 1 else 'things'} from it {'is' if found == 1 else 'are'} waiting for your tap."
+    elif done["problem"]:
+        message += f" {done['problem']}"
+    log.info("ask: a reflection, %d characters, %d proposed", len(text), found)
+    result = {"answer": message, "waiting": done["waiting"], "tool_calls": [], "rounds": 0, "cards": []}
+    turn = conversation.add(reflecting.KEPT_REQUEST, message, "✓ Reflection saved", done["waiting"])
+    return {
+        "ok": True, "id": turn["id"], "title": turn["title"], "message": message, "app_url": app_link(request, result),
+        "tool_calls": [], "rounds": 0, "waiting": done["waiting"], "cards": [], "asked": reflecting.KEPT_REQUEST,
+    }
+
+
 def from_shortcut(request: Request) -> bool:
     token = request.headers.get("x-assistant-token", "")
     return bool(token) and hmac.compare_digest(token.encode(), ASSISTANT_TOKEN.encode())
@@ -280,6 +303,7 @@ class Ask(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
     progress_id: str | None = None
+    mode: Mode = "auto"
 
 
 @app.get("/api/progress/{progress_id}")
@@ -301,11 +325,20 @@ def ask(request: Request, body: Ask):
     if is_whats_new(text):
         return pushed(request, whats_new())
 
+    mode = modes.sort(text) if body.mode == "auto" else body.mode
+    if mode == "reflect":
+        try:
+            return reflected(request, text, local_tz)
+        except reflecting.ReflectionError as error:
+            if body.mode == "reflect":
+                raise HTTPException(400, str(error)) from error
+    question = modes.as_decision(text) if mode == "decide" else text
+
     progress_id = body.progress_id if body.progress_id and progress.PROGRESS_ID.fullmatch(body.progress_id) else None
     earlier = conversation.list()
     try:
         result = run_agent(
-            text, local_tz, earlier=earlier, location=rough_place(body.latitude, body.longitude),
+            question, local_tz, earlier=earlier, location=rough_place(body.latitude, body.longitude),
             on_step=lambda step: progress.set_step(progress_id, step),
         )
     except AgentError as e:

@@ -1,4 +1,4 @@
-"""The current conversation: what is kept, for how long, and how the Action button hands over to the web app."""
+"""Saved conversations: what is kept, for how long, reopening one, and how the Action button hands over to the web app."""
 import datetime as dt
 import unittest
 from unittest import mock
@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from backend import main
 from backend.core import agent
 from backend.core.config import ASSISTANT_TOKEN
-from backend.core.conversation import KEEP_MINUTES, MAX_TURNS, Conversation
+from backend.core.conversation import KEEP_DAYS, MAX_TURNS, QUIET_HOURS, Conversation
 from tests.fake_model import FakeModel, answer, tool_call
 
 SIGNED_IN = {"X-Assistant-Token": ASSISTANT_TOKEN}
@@ -47,42 +47,90 @@ class TheStore(unittest.TestCase):
         self.assertEqual(turns[1]["waiting"], ["abc"])
         self.assertNotEqual(turns[0]["id"], turns[1]["id"])
 
-    def test_only_the_last_six_turns_are_kept(self):
-        for number in range(1, 10):
+    def test_the_whole_conversation_is_kept_up_to_the_limit(self):
+        for number in range(1, MAX_TURNS + 4):
             self.conversation.add(f"Question {number}", f"Answer {number}", "✓ Answer", [], now=NOON + minutes(number))
 
-        turns = self.conversation.list(now=NOON + minutes(10))
+        turns = self.conversation.list(now=NOON + minutes(MAX_TURNS + 4))
 
         self.assertEqual(len(turns), MAX_TURNS)
         self.assertEqual(turns[0]["asked"], "Question 4")
-        self.assertEqual(turns[-1]["asked"], "Question 9")
 
-    def test_it_is_all_gone_after_ten_quiet_minutes(self):
+    def test_quiet_hours_start_a_new_conversation_and_keep_the_old_one(self):
+        self.conversation.add("Put lunch on Friday", "What time?", "✓ Answer", [], now=NOON)
+        later = NOON + dt.timedelta(hours=QUIET_HOURS, seconds=1)
+
+        self.assertEqual(self.conversation.list(now=NOON + dt.timedelta(hours=QUIET_HOURS)) != [], True)
+        self.assertEqual(self.conversation.list(now=later), [])
+        self.conversation.add("Hi", "Hello.", "✓ Answer", [], now=later)
+
+        saved = self.conversation.saved(now=later)
+        self.assertEqual([chat["title"] for chat in saved], ["Hi", "Put lunch on Friday"])
+        self.assertEqual([turn["asked"] for turn in self.conversation.list(now=later)], ["Hi"])
+
+    def test_a_new_turn_keeps_the_conversation_going(self):
+        self.conversation.add("Put lunch on Friday", "What time?", "✓ Answer", [], now=NOON)
+        self.conversation.add("At noon", "Done.", "✓ Answer", [], now=NOON + dt.timedelta(hours=2))
+
+        self.assertEqual(len(self.conversation.list(now=NOON + dt.timedelta(hours=4))), 2)
+
+    def test_clear_starts_a_new_one_and_saves_the_old(self):
         self.conversation.add("Put lunch on Friday", "What time?", "✓ Answer", [], now=NOON)
 
-        self.assertEqual(len(self.conversation.list(now=NOON + minutes(KEEP_MINUTES))), 1)
-        self.assertEqual(self.conversation.list(now=NOON + minutes(KEEP_MINUTES) + dt.timedelta(seconds=1)), [])
-        self.assertEqual(self.conversation.list(now=NOON + minutes(1)), [])
+        self.conversation.clear(now=NOON + minutes(1))
+        self.conversation.clear(now=NOON + minutes(2))
 
-    def test_a_new_turn_keeps_the_older_ones_alive(self):
+        self.assertEqual(self.conversation.list(now=NOON + minutes(3)), [])
+        self.assertEqual([chat["title"] for chat in self.conversation.saved(now=NOON)], ["Put lunch on Friday"])
+
+    def test_reopening_a_saved_conversation_continues_it(self):
         self.conversation.add("Put lunch on Friday", "What time?", "✓ Answer", [], now=NOON)
-        self.conversation.add("At noon", "Done.", "✓ Answer", [], now=NOON + minutes(8))
+        self.conversation.clear(now=NOON + minutes(1))
+        self.conversation.add("Hi", "Hello.", "✓ Answer", [], now=NOON + minutes(2))
+        lunch = self.conversation.saved(now=NOON)[1]
 
-        self.assertEqual(len(self.conversation.list(now=NOON + minutes(15))), 2)
+        reopened = self.conversation.open(lunch["id"], now=NOON + minutes(3))
+        self.conversation.add("At noon", "Done.", "✓ Answer", [], now=NOON + minutes(4))
 
-    def test_clear_empties_it(self):
+        self.assertEqual([turn["asked"] for turn in reopened], ["Put lunch on Friday"])
+        self.assertEqual(
+            [turn["asked"] for turn in self.conversation.list(now=NOON + minutes(5))], ["Put lunch on Friday", "At noon"]
+        )
+        self.assertEqual(self.conversation.saved(now=NOON)[0]["turns"], 2)
+
+    def test_a_long_title_is_cut(self):
+        self.conversation.add("word " * 40, "Hello.", "✓ Answer", [], now=NOON)
+
+        self.assertTrue(self.conversation.saved(now=NOON)[0]["title"].endswith("…"))
+        self.assertLessEqual(len(self.conversation.saved(now=NOON)[0]["title"]), 60)
+
+    def test_deleting_one_leaves_the_others(self):
+        self.conversation.add("Put lunch on Friday", "What time?", "✓ Answer", [], now=NOON)
+        self.conversation.clear(now=NOON + minutes(1))
+        self.conversation.add("Hi", "Hello.", "✓ Answer", [], now=NOON + minutes(2))
+        hi = self.conversation.saved(now=NOON)[0]
+
+        self.conversation.delete(hi["id"])
+
+        self.assertEqual([chat["title"] for chat in self.conversation.saved(now=NOON)], ["Put lunch on Friday"])
+        with self.assertRaises(LookupError):
+            self.conversation.delete(hi["id"])
+        with self.assertRaises(LookupError):
+            self.conversation.open(hi["id"])
+
+    def test_conversations_go_after_thirty_quiet_days(self):
         self.conversation.add("Put lunch on Friday", "What time?", "✓ Answer", [], now=NOON)
 
-        self.conversation.clear()
-
-        self.assertEqual(self.conversation.list(now=NOON), [])
+        self.assertEqual(len(self.conversation.saved(now=NOON + dt.timedelta(days=KEEP_DAYS))), 1)
+        self.assertEqual(self.conversation.saved(now=NOON + dt.timedelta(days=KEEP_DAYS, seconds=1)), [])
+        self.assertEqual(self.conversation.saved(now=NOON), [])
 
 
 class TheRoutes(unittest.TestCase):
     def setUp(self):
         self.server = TestClient(main.app)
-        main.conversation.clear()
-        self.addCleanup(main.conversation.clear)
+        main.conversation.forget_all()
+        self.addCleanup(main.conversation.forget_all)
 
     def use_model(self, replies: list) -> FakeModel:
         model = FakeModel(replies)
@@ -141,16 +189,16 @@ class TheRoutes(unittest.TestCase):
 
         self.assertEqual(len(model.requests[1]["messages"]), 3)
 
-    def test_a_request_after_ten_quiet_minutes_starts_fresh(self):
+    def test_a_request_after_quiet_hours_starts_fresh(self):
         model = self.use_model([answer("Hello.")])
-        long_ago = dt.datetime.now(dt.timezone.utc) - minutes(KEEP_MINUTES + 1)
+        long_ago = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=QUIET_HOURS, minutes=1)
         main.conversation.add("Put lunch on my calendar", "What day and time?", "✓ Answer", [], now=long_ago)
 
         self.server.post("/ask", json={"text": "Hi"}, headers=SIGNED_IN)
 
         self.assertEqual(model.requests[0]["messages"], [{"role": "user", "content": "Hi"}])
 
-    def test_new_conversation_forgets_it(self):
+    def test_new_conversation_starts_fresh(self):
         model = self.use_model([answer("What day and time?"), answer("Hello.")])
         self.say("Put lunch on my calendar")
 
@@ -175,6 +223,24 @@ class TheRoutes(unittest.TestCase):
 
         self.assertEqual(body["title"], "✓ Waiting for your tap")
         self.assertEqual(body["app_url"], "https://testserver/app/?screen=approvals")
+
+    def test_saved_conversations_can_be_listed_reopened_and_deleted(self):
+        model = self.use_model([answer("What day and time?"), answer("Hello."), answer("Friday at noon it is.")])
+        self.say("Put lunch on my calendar")
+        self.server.post("/api/conversation/clear", headers=SIGNED_IN)
+        self.server.post("/ask", json={"text": "Hi"}, headers=SIGNED_IN)
+
+        saved = self.server.get("/api/conversations", headers=SIGNED_IN).json()
+        self.assertEqual([chat["title"] for chat in saved], ["Hi", "Put lunch on my calendar"])
+        opened = self.server.post(f"/api/conversations/{saved[1]['id']}/open", headers=SIGNED_IN).json()
+        self.server.post("/ask", json={"text": "Friday at noon"}, headers=SIGNED_IN)
+
+        self.assertEqual([turn["asked"] for turn in opened], ["Put lunch on my calendar"])
+        self.assertEqual(len(model.requests[2]["messages"]), 3)
+        self.assertEqual(self.server.delete(f"/api/conversations/{saved[0]['id']}", headers=SIGNED_IN).status_code, 200)
+        self.assertEqual(self.server.delete(f"/api/conversations/{saved[0]['id']}", headers=SIGNED_IN).status_code, 404)
+        self.assertEqual(self.server.post("/api/conversations/nope/open", headers=SIGNED_IN).status_code, 404)
+        self.assertEqual(self.server.get("/api/conversations").status_code, 401)
 
     def test_a_plain_answer_has_no_link(self):
         self.use_model([answer("Nothing on Friday.")])

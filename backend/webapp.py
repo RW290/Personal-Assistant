@@ -267,19 +267,45 @@ def list_replies() -> list[dict]:
     return [{**reply, "time": reply["time"].isoformat()} for reply in replies.list()]
 
 
-@router.get("/conversation")
-def show_conversation() -> list[dict]:
+def shown_turns(turns: list[dict]) -> list[dict]:
     return [
         {"id": turn["id"], "asked": turn["asked"], "title": turn["title"], "message": turn["answer"],
          "waiting": turn["waiting"]}
-        for turn in conversation.list()
+        for turn in turns
     ]
+
+
+@router.get("/conversation")
+def show_conversation() -> list[dict]:
+    return shown_turns(conversation.list())
 
 
 @router.post("/conversation/clear")
 def clear_conversation() -> list:
     conversation.clear()
     return []
+
+
+@router.get("/conversations")
+def list_conversations() -> list[dict]:
+    return [{**chat, "updated": chat["updated"].isoformat()} for chat in conversation.saved()]
+
+
+@router.post("/conversations/{chat_id}/open")
+def open_conversation(chat_id: str) -> list[dict]:
+    try:
+        return shown_turns(conversation.open(chat_id))
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+
+
+@router.delete("/conversations/{chat_id}")
+def delete_conversation(chat_id: str) -> dict:
+    try:
+        conversation.delete(chat_id)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    return {"ok": True}
 
 
 class Reflection(BaseModel):
@@ -299,16 +325,10 @@ def add_reflection(body: Reflection) -> dict:
     if local_tz is None:
         raise HTTPException(400, f"Unknown time zone {body.timezone!r}.")
     try:
-        saved = reflecting.save(body.text)
+        done = reflecting.reflect(body.text, TOOLS_BY_NAME, approvals, local_tz, dt.datetime.now(local_tz))
     except reflecting.ReflectionError as error:
         raise HTTPException(400, str(error)) from error
-    now = dt.datetime.now(local_tz)
-    try:
-        found = reflecting.find(body.text, now.date())
-    except reflecting.ReflectionError as error:
-        return {"id": saved["id"], "proposed": 0, "skipped": [], "problem": str(error)}
-    queued, skipped = reflecting.propose(found, TOOLS_BY_NAME, approvals, local_tz, now)
-    return {"id": saved["id"], "proposed": len(queued), "skipped": skipped, "problem": ""}
+    return {key: done[key] for key in ("id", "proposed", "skipped", "problem")}
 
 
 @router.post("/reflections/{reflection_id}/forget")

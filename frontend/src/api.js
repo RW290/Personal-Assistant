@@ -30,9 +30,10 @@ export const api = {
   setWrites: (on) => post("/api/safety/writes", { on }),
   pushSubscribe: (subscription) => post("/api/push/subscribe", subscription),
   pushUnsubscribe: (endpoint) => post("/api/push/unsubscribe", { endpoint }),
-  ask: (text, place, progressId) =>
+  ask: (text, place, progressId, mode = "auto") =>
     post("/ask", {
       text,
+      mode,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       progress_id: progressId,
       ...place,
@@ -89,4 +90,7 @@ export const api = {
   forgetDecision: (id) => post(`/api/decisions/${id}/forget`),
   conversation: () => request("/api/conversation"),
   newConversation: () => post("/api/conversation/clear"),
+  conversations: () => request("/api/conversations"),
+  openConversation: (id) => post(`/api/conversations/${id}/open`),
+  deleteConversation: (id) => request(`/api/conversations/${id}`, { method: "DELETE" }),
 };

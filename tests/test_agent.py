@@ -126,9 +126,9 @@ class AFollowUp(unittest.TestCase):
             ],
         )
 
-    def test_only_the_last_six_turns_are_sent(self):
+    def test_only_the_last_forty_turns_are_sent(self):
         model = FakeModel([answer("Hello.")])
-        many = [{"asked": f"Question {number}", "answer": f"Answer {number}"} for number in range(1, 10)]
+        many = [{"asked": f"Question {number}", "answer": f"Answer {number}"} for number in range(1, agent.MAX_EARLIER_TURNS + 4)]
 
         self.follow_up("And now?", model, many)
 

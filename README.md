@@ -33,7 +33,7 @@ I'm building it in small working steps. Speaking a request, asking about my cale
 ## How I use it
 
 - **The Action button** is for anything I can say in a breath: add a to-do, add or move an event, ask what's on Friday, remember something. The answer comes back as a notification from the web app, and tapping it opens the app on the chat or, when a change is waiting, on Approvals.
-- **The web app** sits on my iPhone's home screen and opens on the chat, where I type or speak a request. A change it proposes shows up as a card right in the chat for my tap, and a badge at the top counts what's still waiting. A menu opens the full approvals queue, what the assistant did and why, and its memory. "Brief me, out loud" reads the morning briefing to me. In Talk mode it speaks its answers back and listens for my next request, so a back-and-forth needs no typing. The Memory screen can also show everything it knows as a 3D graph to explore.
+- **The web app** sits on my iPhone's home screen and opens on one chat for everything, like Claude or ChatGPT: a "welcome back" greeting with floating example prompts, where "Reflect on my day" or "Help me decide" picks the mode up front (otherwise it works out whether a long message is a reflection). A change it proposes shows up as a card right in the chat for my tap, and a badge at the top counts what's still waiting. Conversations are saved, so I can reopen a past one and carry on. **Voice** opens a floating sphere that ripples with my voice while it listens and with its own while it answers, then listens again, hands-free. A menu opens the full approvals queue, what the assistant did and why, and its memory, which it can also show as a 3D graph to explore.
 
 ## It never acts on its own
 

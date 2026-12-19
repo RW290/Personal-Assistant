@@ -46,9 +46,14 @@ The full rules are in [RULES.md](RULES.md).
 
 ## How it's built
 
-The core is my own agent loop on Claude's Messages API, with no agent framework: tool calling, an approval queue and an action log, written with Claude Code and reviewed by me line by line. The same agent is also rebuilt in LangGraph (`backend/langgraph_agent`), with approval as an interrupt, and compared with mine on the same evals (`python scripts/run_evals.py --loop both`). On top of it, a router splits a request with several parts across calendar, email, memory and to-do workers, each with only its own tools (`--loop all` adds it to the comparison).
+The core is my own agent loop on Claude's Messages API, with no agent framework: tool calling, an approval queue and an action log, written with Claude Code and reviewed by me line by line.
 
-Python and FastAPI, a React web app, Postgres, ElevenLabs for speech, OpenAI embeddings for searching memory, hosted on Replit. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
+- **LangGraph version** (`backend/langgraph_agent/graph.py`): the same agent as a graph (model, tools, approve), each step saved by a checkpointer (Postgres with `postgres_checkpointer`), and every write an interrupt that my tap resumes, even after a restart.
+- **Supervisor and workers** (`backend/langgraph_agent/router.py`): a Haiku planner splits a request with several parts across calendar, email, memory and to-do workers, each with only its own tools; their writes are gathered for one tap.
+- **Memory search** (`backend/core/retrieval.py`): hybrid search, pgvector cosine distance plus Postgres full-text search fused with reciprocal rank fusion in one SQL query, then an optional Claude rerank (`RERANK=on`). Scored on 30 labeled questions with recall@1, recall@3 and MRR (`python scripts/recall_eval.py --rerank`).
+- **Evals** (`evals/`): 50 requests, 10 prompt-injection tests, draft, multi-part and decision cases on made-up data, graded on tool choice, arguments and the queued write, repeatable (`--runs N`), priced per model, and run on all three loops (`python scripts/run_evals.py --loop all`). Failures are sorted into a taxonomy for review (`scripts/failure_report.py`), and drafts are graded by an LLM judge calibrated against my own labels (`scripts/judge_drafts.py`).
+
+Python and FastAPI, a React web app, Postgres with pgvector, LangGraph, ElevenLabs for speech, OpenAI embeddings for searching memory, hosted on Replit. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 
 ## Get started
 
@@ -73,6 +78,9 @@ Keys never go in code. They live in `.env` on my Mac (ignored by git) and in Rep
 | Which keys it needs, and what each is for | [.env.example](.env.example) |
 | A demo on a made-up calendar and inbox | [scripts/demo_server.py](scripts/demo_server.py) |
 | The evals: 50 requests and 10 prompt-injection tests on made-up data | [scripts/run_evals.py](scripts/run_evals.py) |
+| Memory search scores: recall@1, recall@3, MRR on 30 labeled questions | [scripts/recall_eval.py](scripts/recall_eval.py) |
+| The LLM judge for drafts, and calibrating it on my labels | [scripts/judge_drafts.py](scripts/judge_drafts.py) |
+| The failure taxonomy for a saved eval run | [scripts/failure_report.py](scripts/failure_report.py) |
 | Running it on Replit | [replit.md](replit.md) |
 | The privacy policy Google's sign-in screen links to | [docs/privacy.md](docs/privacy.md) |
 | How I work with Claude Code | [CLAUDE.md](CLAUDE.md) |

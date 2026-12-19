@@ -13,6 +13,7 @@ from backend.core.agent import TOOLS_BY_NAME, run_approved
 from backend.core.approvals import AlreadyDecided, Approval, NotFound, Status, approvals
 from backend.core.config import ASSISTANT_TOKEN
 from backend.core.conversation import conversation
+from backend.core.replies import replies
 
 SESSION_COOKIE = "assistant_session"
 SESSION_SECONDS = 14 * 24 * 3600  # two weeks; Face ID passkeys in Milestone 4 make this shorter
@@ -85,6 +86,11 @@ def list_actions() -> list[dict]:
     return action_log.list()
 
 
+@router.get("/replies")
+def list_replies() -> list[dict]:
+    return [{**reply, "time": reply["time"].isoformat()} for reply in replies.list()]
+
+
 @router.get("/conversation")
 def show_conversation() -> list[dict]:
     return [
@@ -121,6 +127,7 @@ def _decide(approval_id: str, approve: bool) -> Approval:
         return item
     # The only place a write runs: after my tap, with the arguments exactly as they were queued.
     ok, result = run_approved(item)
+    replies.add("\u2713 Done" if ok else "\u2717 Didn't work", f"{item.summary}. {result}")
     return approvals.finish(item.id, ok, result)
 
 

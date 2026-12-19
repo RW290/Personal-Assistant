@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from backend.core.agent import AgentError, run_agent
 from backend.core.config import ASSISTANT_TOKEN, VOICE_MODE
 from backend.core.conversation import conversation
+from backend.core.replies import is_whats_new, read_out, replies
 from backend.services.speech import TranscriptionError, transcribe
 from backend.services.task_parser import (
     DEFAULT_TIMEZONE,
@@ -127,7 +128,14 @@ def reply(request: Request, asked: str, result: dict) -> dict:
     }
 
 
-def heard(file: UploadFile) -> tuple[bytes, str]:
+def whats_new() -> dict:
+    unheard = replies.take_unheard()
+    log.info("replies: %d read out", len(unheard))  # the count only
+    return {"ok": True, "title": "\u2713 What's new", "message": read_out(unheard), "app_url": None,
+            "tool_calls": [], "rounds": 0, "waiting": [], "cards": []}
+
+
+def heard(file: UploadFile, allow_silence: bool = False) -> tuple[bytes, str]:
     """Returns the recording and its words, or raises the error to send back."""
     audio = file.file.read(MAX_AUDIO_BYTES + 1)
     if len(audio) > MAX_AUDIO_BYTES:
@@ -137,7 +145,7 @@ def heard(file: UploadFile) -> tuple[bytes, str]:
     except TranscriptionError as e:
         log.error("transcription failed: %s", e)
         raise HTTPException(502, "Couldn't transcribe the recording.")
-    if not transcript:
+    if not transcript and not allow_silence:
         raise HTTPException(400, "I didn't hear anything.")
     return audio, transcript
 
@@ -161,7 +169,10 @@ def voice(
     if local_tz is None:
         raise HTTPException(400, f"Unknown time zone {timezone!r}.")
 
-    audio, transcript = heard(file)
+    audio, transcript = heard(file, allow_silence=True)
+    # The Action button with no speech, or "what's new?", reads the replies queue without asking Claude.
+    if not transcript or is_whats_new(transcript):
+        return {**whats_new(), "transcript": transcript}
 
     if VOICE_MODE == "agent":
         earlier = conversation.list()
@@ -211,6 +222,9 @@ def ask(request: Request, body: Ask):
         raise HTTPException(400, "There's no request to answer.")
     if len(text) > MAX_ASK_CHARACTERS:
         raise HTTPException(413, "That request is too long.")
+
+    if is_whats_new(text):
+        return whats_new()
 
     earlier = conversation.list()
     try:

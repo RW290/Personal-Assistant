@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api, SignedOutError } from "./api.js";
 import { LoadingState, Spinner } from "./Loading.jsx";
 import { when } from "./when.js";
@@ -6,6 +6,26 @@ import Vault from "./Vault.jsx";
 import { canRecord, useRecorder } from "./recorder.js";
 
 const Graph = lazy(() => import("./Graph.jsx"));
+
+class GraphGuard extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="card empty-card">
+        <p>The 3D graph couldn't load. Check the connection and try again; everything is still listed below.</p>
+        <button className="secondary small" onClick={this.props.onClose}>
+          OK
+        </button>
+      </div>
+    );
+  }
+}
 
 function Item({ item, onChanged, onError }) {
   const [busy, setBusy] = useState(null); // "pin" | "forget" | null
@@ -276,9 +296,11 @@ export default function Memory({ onSignedOut }) {
         </button>
       )}
       {showGraph && (
-        <Suspense fallback={<LoadingState label="Drawing the graph…" />}>
-          <Graph people={people} memories={items} onClose={() => setShowGraph(false)} />
-        </Suspense>
+        <GraphGuard onClose={() => setShowGraph(false)}>
+          <Suspense fallback={<LoadingState label="Drawing the graph…" />}>
+            <Graph people={people} memories={items} onClose={() => setShowGraph(false)} />
+          </Suspense>
+        </GraphGuard>
       )}
       <People data={people} vault={vault} onChanged={load} onError={onError} />
       <Reflect entries={entries} vault={vault} onChanged={load} onError={onError} />

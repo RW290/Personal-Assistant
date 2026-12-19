@@ -118,4 +118,5 @@ MEMORY_UPDATE = {
     "is_write": True,
     "label": "Remember or forget something",
     "service": SERVICE,
+    "doing": "Drafting the memory for your approval",
 }

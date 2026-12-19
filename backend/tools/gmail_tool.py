@@ -206,5 +206,6 @@ GMAIL_SEARCH = {
     "is_write": False,
     "label": "Look at your email",
     "service": SERVICE,
+    "doing": "Searching your email",
     "describe": describe,
 }

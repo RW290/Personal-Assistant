@@ -103,5 +103,6 @@ CALENDAR_LIST_EVENTS = {
     "is_write": False,
     "label": "Look at your calendar",
     "service": SERVICE,
+    "doing": "Checking your calendar",
     "describe": describe,
 }

@@ -25,8 +25,14 @@ export const api = {
   approve: (id) => post(`/api/approvals/${id}/approve`),
   reject: (id) => post(`/api/approvals/${id}/reject`),
   actions: () => request("/api/actions"),
-  ask: (text, place) =>
-    post("/ask", { text, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...place }),
+  ask: (text, place, progressId) =>
+    post("/ask", {
+      text,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      progress_id: progressId,
+      ...place,
+    }),
+  progress: (progressId) => request(`/api/progress/${progressId}`),
   transcribe: (recording, name) => {
     const form = new FormData();
     form.append("file", recording, name);
